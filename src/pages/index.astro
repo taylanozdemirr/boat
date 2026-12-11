@@ -1,0 +1,203 @@
+---
+import Base from '../layouts/Base.astro';
+import BoatCard from '../components/BoatCard.astro';
+import { boats, dealers, typeLabels, type BoatType } from '../data/boats';
+
+const featured = boats.filter((b) => b.badges.includes('featured')).slice(0, 6);
+const latest = [...boats].sort((a, b) => b.listed.localeCompare(a.listed)).slice(0, 4);
+const catImg: Record<BoatType, string> = {
+  motoryat: 'lodos-28-flybridge', yelkenli: 'karayel-45', katamaran: 'mavi-cat-50', gulet: 'gocek-34', surat: 'kuzey-38-day',
+};
+const counts = (t: BoatType) => boats.filter((b) => b.type === t).length;
+const makes = [...new Set(boats.map((b) => b.make))].sort((a, b) => a.localeCompare(b, 'tr'));
+const sold = dealers.reduce((s, d) => s + d.sold, 0);
+---
+
+<Base title="Teknepazarı · 3B drone turlu tekne satış platformu" nav="home">
+  <section class="hero">
+    <div class="hero__bg"><img src="/boats/novamar-meltem-42/1.jpg" alt="" fetchpriority="high" /></div>
+    <div class="wrap">
+      <p class="eyebrow" style="color:var(--brass-2)">Yeni nesil tekne pazarı</p>
+      <h1>Satın almadan önce <em>içinde gezin.</em></h1>
+      <p class="lead">Her ilan gerçek zamanlı 3B model ile geliyor. Filtreleyin, beğendiğiniz tekneyi drone ile denizden salonuna kadar gezin.</p>
+
+      <form class="search" action="/tekneler" method="get" id="home-search">
+        <div class="search__tabs" role="group" aria-label="Tekne sınıfı">
+          <button type="button" data-tab="" aria-pressed="true">Tümü</button>
+          {Object.entries(typeLabels).map(([k, v]) => <button type="button" data-tab={k} aria-pressed="false">{v}</button>)}
+          <input type="hidden" name="tur" value="" />
+        </div>
+        <div class="search__row">
+          <label class="field">
+            <span>Marka</span>
+            <select name="marka">
+              <option value="">Tüm markalar</option>
+              {makes.map((m) => <option>{m}</option>)}
+            </select>
+          </label>
+          <label class="field">
+            <span>Durum</span>
+            <select name="durum">
+              <option value="">Tümü</option>
+              <option value="yeni">Sıfır</option>
+              <option value="ikinci-el">İkinci el</option>
+            </select>
+          </label>
+          <div class="field">
+            <span>Boy (m)</span>
+            <div class="pair">
+              <input name="boyMin" inputmode="numeric" placeholder="Min" aria-label="En kısa boy" />
+              <input name="boyMax" inputmode="numeric" placeholder="Maks" aria-label="En uzun boy" />
+            </div>
+          </div>
+          <label class="field">
+            <span>Bütçe (€)</span>
+            <select name="fiyatMax">
+              <option value="">Fark etmez</option>
+              <option value="300000">300.000’e kadar</option>
+              <option value="1000000">1 milyona kadar</option>
+              <option value="3000000">3 milyona kadar</option>
+              <option value="10000000">10 milyona kadar</option>
+            </select>
+          </label>
+          <button class="btn btn--brass" type="submit">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <span data-hits>{boats.length} tekne göster</span>
+          </button>
+        </div>
+        <div class="search__adv">
+          <span>Yıl, yakıt, gövde, kabin sayısı ve daha fazlası için</span>
+          <a href="/tekneler">Detaylı arama →</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section class="sec">
+      <div class="sec__head">
+        <div>
+          <p class="eyebrow">Kategoriler</p>
+          <h2>Tekne türüne göre <em>keşfedin</em></h2>
+        </div>
+        <a class="link" href="/tekneler">Tüm ilanlar →</a>
+      </div>
+      <div class="cats">
+        {(Object.keys(typeLabels) as BoatType[]).map((t) => (
+          <a class="cat" href={`/tekneler?tur=${t}`}>
+            <img src={`/boats/${catImg[t]}/1.jpg`} alt="" loading="lazy" />
+            <div>
+              <h3>{typeLabels[t]}</h3>
+              <small>{counts(t)} ilan</small>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sec__head">
+        <div>
+          <p class="eyebrow">Öne çıkanlar</p>
+          <h2>Bu haftanın <em>seçkisi</em></h2>
+          <p>Bayilerimizin öne çıkardığı, drone turu hazır ilanlar.</p>
+        </div>
+        <a class="link" href="/tekneler?rozet=featured">Tümünü gör →</a>
+      </div>
+      <div class="grid">{featured.map((b) => <BoatCard boat={b} />)}</div>
+    </section>
+
+    <section class="sec">
+      <div class="promo">
+        <div class="promo__media"><img src="/boats/novamar-meltem-42/5.jpg" alt="Novamar Meltem 42 salonu, 3B turdan bir kare" loading="lazy" /></div>
+        <div class="promo__copy">
+          <p class="eyebrow" style="color:var(--brass-2)">3B drone turu</p>
+          <h2>Marinaya gitmeden <em>güverteye çıkın.</em></h2>
+          <p>Sayfayı kaydırdıkça drone denizin üstünden tekneye yaklaşır, çevresinde döner ve salona girer. Her ilan için aynı deneyim.</p>
+          <ul>
+            <li>Gövde, güverte ve iç mekân tek akışta</li>
+            <li>Gün batımı, gün ortası ve sabah ışığı</li>
+            <li>Telefon, tablet ve masaüstünde çalışır</li>
+          </ul>
+          <a class="btn btn--brass" href="/tekne/novamar-meltem-42/tur">Örnek turu başlat</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sec__head">
+        <div>
+          <p class="eyebrow">Yeni ilanlar</p>
+          <h2>Son <em>eklenenler</em></h2>
+        </div>
+        <a class="link" href="/tekneler?sirala=yeni">Tümünü gör →</a>
+      </div>
+      <div class="grid">{latest.map((b) => <BoatCard boat={b} />)}</div>
+    </section>
+
+    <section class="sec">
+      <div class="numbers">
+        <div><strong>{boats.length}</strong><span>aktif ilan</span></div>
+        <div><strong>{dealers.length}</strong><span>yetkili bayi</span></div>
+        <div><strong>{sold.toLocaleString('tr-TR')}</strong><span>bayilerimizin sattığı tekne</span></div>
+        <div><strong>%100</strong><span>ilanlarda 3B tur</span></div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sec__head">
+        <div>
+          <p class="eyebrow">Bayiler</p>
+          <h2>Güvenilir <em>satıcılar</em></h2>
+        </div>
+        <a class="link" href="/bayiler">Tüm bayiler →</a>
+      </div>
+      <div class="dealers">
+        {dealers.map((d) => (
+          <a class="dealer" href={`/tekneler?bayi=${d.id}`}>
+            <div class="dealer__logo">{d.name[0]}</div>
+            <h3>{d.name}</h3>
+            <p>{d.city} · {d.since}’den beri</p>
+            <dl>
+              <div><dt>{boats.filter((b) => b.dealer === d.id).length}</dt><dd>aktif ilan</dd></div>
+              <div><dt>{d.sold}</dt><dd>satılan</dd></div>
+            </dl>
+          </a>
+        ))}
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import { boats } from '../data/boats';
+    const f = document.getElementById('home-search') as HTMLFormElement;
+    const tur = f.elements.namedItem('tur') as HTMLInputElement;
+    const hits = f.querySelector('[data-hits]')!;
+    const count = () => {
+      const d = new FormData(f);
+      const g = (k: string) => String(d.get(k) ?? '').trim();
+      const n = boats.filter((b) =>
+        (!g('tur') || b.type === g('tur')) &&
+        (!g('marka') || b.make === g('marka')) &&
+        (!g('durum') || b.condition === g('durum')) &&
+        (!g('boyMin') || b.length >= Number(g('boyMin'))) &&
+        (!g('boyMax') || b.length <= Number(g('boyMax'))) &&
+        (!g('fiyatMax') || (b.price != null && b.price <= Number(g('fiyatMax')))),
+      ).length;
+      hits.textContent = `${n} tekne göster`;
+    };
+    f.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        f.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        tur.value = b.dataset.tab!;
+        count();
+      }),
+    );
+    f.addEventListener('input', count);
+    f.addEventListener('submit', () => {
+      // drop empty fields so the URL stays readable
+      f.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]').forEach((el) => { if (!el.value) el.disabled = true; });
+      setTimeout(() => f.querySelectorAll<HTMLInputElement>('[name]').forEach((el) => (el.disabled = false)));
+    });
+  </script>
+</Base>

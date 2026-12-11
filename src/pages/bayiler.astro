@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+import { boats, dealers } from '../data/boats';
+---
+
+<Base title="Yetkili bayiler · Teknepazarı" nav="bayi">
+  <div class="wrap">
+    <div class="page-head">
+      <nav class="crumbs" aria-label="Konum"><a href="/">Ana sayfa</a><span>/</span><span>Bayiler</span></nav>
+      <h1>Yetkili <em>bayiler</em></h1>
+      <p style="color:var(--mute);max-width:60ch">Platformdaki her bayi kimlik ve ruhsat kontrolünden geçer. İlanlarının tamamı 3B drone turu ile yayınlanır.</p>
+    </div>
+    <div class="dealers">
+      {dealers.map((d) => {
+        const list = boats.filter((b) => b.dealer === d.id);
+        return (
+          <article class="dealer">
+            <div class="dealer__logo">{d.name[0]}</div>
+            <h3>{d.name}</h3>
+            <p>{d.city} · {d.since}’den beri</p>
+            <p>{d.about}</p>
+            <dl>
+              <div><dt>{list.length}</dt><dd>aktif ilan</dd></div>
+              <div><dt>{d.sold}</dt><dd>satılan</dd></div>
+            </dl>
+            <p style="color:var(--ink);font-weight:600">{d.phone}</p>
+            <a class="btn btn--sm" href={`/tekneler?bayi=${d.id}`}>İlanları gör</a>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</Base>

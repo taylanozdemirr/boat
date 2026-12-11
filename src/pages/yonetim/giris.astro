@@ -1,0 +1,115 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import '../../styles/admin.css';
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Giriş · Yönetim · Teknepazarı</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body>
+    <div class="login">
+      <section class="login__art" style="background-image:url(/boats/novamar-meltem-42/1.jpg)">
+        <div class="side__brand" style="padding:0">
+          <svg viewBox="0 0 32 32" aria-hidden="true" style="width:34px;height:34px"><rect width="32" height="32" rx="8" fill="#16324a" /><path d="M5 19h22l-3.5 5H9z" fill="#c7a46c" /><path d="M10 18l3-7h7l3.5 7z" fill="#ede3d1" /></svg>
+          <span>TEKNE<em>pazarı</em><small>YÖNETİM</small></span>
+        </div>
+        <div>
+          <h2>Portföyünüz, talepleriniz ve <em>3B turlarınız</em> tek ekranda.</h2>
+          <ul>
+            <li>İlanları yayına alın, fiyatı güncelleyin, satıldı olarak işaretleyin</li>
+            <li>Siteden ve turdan gelen talepleri satış aşamalarında takip edin</li>
+            <li>Teknenin 3B modelini panelden canlı düzenleyin</li>
+          </ul>
+        </div>
+      </section>
+      <section class="login__f">
+        <form class="login__box" id="step1" novalidate>
+          <div>
+            <h1>Yönetim paneline giriş</h1>
+            <p class="mute" style="margin:6px 0 0">Yalnızca yetkili ekip ve bayi hesapları.</p>
+          </div>
+          <label class="fld"><span>E-posta</span><input class="inp" name="email" type="email" autocomplete="username" value="deniz@teknepazari.demo" required /></label>
+          <label class="fld"><span>Parola</span><input class="inp" name="password" type="password" autocomplete="current-password" value="demo" required /></label>
+          <p class="err" id="err1" hidden></p>
+          <button class="btn" type="submit">Devam et</button>
+          <p class="hintbox"><strong>Demo hesabı:</strong> alanlar dolu, “Devam et”e basmanız yeterli. Diğer demo kullanıcıları: selin@, mert@teknepazari.demo, ece@novamar.demo (parola: demo).</p>
+        </form>
+        <form class="login__box" id="step2" hidden novalidate>
+          <div>
+            <h1>İki adımlı doğrulama</h1>
+            <p class="mute" style="margin:6px 0 0">Doğrulama uygulamanızdaki 6 haneli kodu girin.</p>
+          </div>
+          <div class="otp" id="otp">
+            {[0, 1, 2, 3, 4, 5].map((i) => <input inputmode="numeric" aria-label={`Kodun ${i + 1}. hanesi`} autocomplete={i === 0 ? 'one-time-code' : 'off'} />)}
+          </div>
+          <p class="err" id="err2" hidden></p>
+          <button class="btn" type="submit">Giriş yap</button>
+          <p class="hintbox"><strong>Demo kodu:</strong> 246810</p>
+          <button class="btn btn--ghost" type="button" id="back">Geri dön</button>
+        </form>
+      </section>
+    </div>
+    <script>
+      import { USERS } from '../../scripts/admin/store';
+      const f1 = document.getElementById('step1') as HTMLFormElement;
+      const f2 = document.getElementById('step2') as HTMLFormElement;
+      const err1 = document.getElementById('err1')!;
+      const err2 = document.getElementById('err2')!;
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('#otp input')];
+      let user: (typeof USERS)[number] | undefined;
+      let tries = 0;
+
+      f1.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const d = new FormData(f1);
+        user = USERS.find((u) => u.email === String(d.get('email')).trim().toLowerCase());
+        if (++tries > 5) { err1.textContent = 'Çok fazla deneme. 15 dakika sonra tekrar deneyin.'; err1.hidden = false; return; }
+        if (!user || d.get('password') !== 'demo') { err1.textContent = 'E-posta veya parola hatalı.'; err1.hidden = false; return; }
+        err1.hidden = true;
+        f1.hidden = true;
+        f2.hidden = false;
+        boxes[0].focus();
+      });
+      boxes.forEach((b, i) => {
+        b.addEventListener('input', () => {
+          // one digit typed, or a whole code autofilled into this box
+          const v = b.value.replace(/\D/g, '');
+          b.value = '';
+          v.split('').forEach((c, j) => boxes[i + j] && (boxes[i + j].value = c));
+          if (v) boxes[Math.min(i + v.length, 5)].focus();
+          if (boxes.every((x) => x.value)) f2.requestSubmit();
+        });
+        b.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); });
+        b.addEventListener('paste', (e) => {
+          const v = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+          if (!v) return;
+          e.preventDefault();
+          v.split('').forEach((c, j) => boxes[j] && (boxes[j].value = c));
+          if (v.length === 6) f2.requestSubmit();
+        });
+      });
+      f2.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (boxes.map((b) => b.value).join('') !== '246810') {
+          err2.textContent = 'Kod hatalı. Tekrar deneyin.';
+          err2.hidden = false;
+          boxes.forEach((b) => (b.value = ''));
+          boxes[0].focus();
+          return;
+        }
+        sessionStorage.setItem('tp-session', JSON.stringify({ id: user!.id, name: user!.name, role: user!.role }));
+        const next = new URLSearchParams(location.search).get('next');
+        location.href = next && next.startsWith('/yonetim') ? next : '/yonetim';
+      });
+      document.getElementById('back')!.addEventListener('click', () => { f2.hidden = true; f1.hidden = false; });
+    </script>
+  </body>
+</html>

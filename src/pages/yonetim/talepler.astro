@@ -1,0 +1,219 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Icon from '../../components/admin/Icon.astro';
+---
+
+<Admin title="Talepler" active="talepler">
+  <div class="page-h">
+    <div>
+      <h1>Talepler</h1>
+      <p id="sum"></p>
+    </div>
+    <div class="acts">
+      <div class="seg" role="group" aria-label="Görünüm">
+        <button type="button" data-view="kanban" aria-pressed="true"><Icon name="columns" />Pano</button>
+        <button type="button" data-view="liste" aria-pressed="false"><Icon name="list" />Liste</button>
+      </div>
+      <button class="btn" type="button" id="add"><Icon name="plus" />Talep ekle</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="bar" style="border:0">
+      <input class="inp inp--search" id="q" type="search" placeholder="Ad, tekne, talep no…" aria-label="Taleplerde ara" />
+      <select class="sel" id="src" aria-label="Kaynak"><option value="">Tüm kaynaklar</option></select>
+      <select class="sel" id="owner" aria-label="Sorumlu"><option value="">Tüm sorumlular</option><option value="me">Bana atananlar</option></select>
+      <span class="grow"></span>
+      <span class="mute" style="font-size:12.5px">Kartları sürükleyerek aşamayı değiştirin.</span>
+    </div>
+  </div>
+
+  <div class="kb" id="kanban"></div>
+  <div class="card" id="list" hidden>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Talep</th><th>Tekne</th><th>Kaynak</th><th>Aşama</th><th>Sorumlu</th><th class="r">Tarih</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-label="Talep detayı" aria-hidden="true">
+    <div class="drawer__h">
+      <div><div class="mute" id="d-id" style="font-size:12px;font-weight:600"></div><h2 id="d-name"></h2></div>
+      <button class="iconbtn x" type="button" id="d-close" aria-label="Kapat"><Icon name="x" /></button>
+    </div>
+    <div class="drawer__b" id="d-body"></div>
+  </aside>
+
+  <script>
+    import { load, save, log, me, stages, stageLabels, sourceLabels, eur, ago, esc, boatName, userName, type Lead, type Stage } from '../../scripts/admin/store';
+    import { toast, paintCounts } from '../../scripts/admin/shell';
+    import { icon } from '../../scripts/admin/icons';
+
+    const s = load();
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const DAY = 864e5;
+    let view = localStorage.getItem('tp-leads-view') || 'kanban';
+    const initials = (n: string) => n.split(' ').map((p) => p[0]).join('').slice(0, 2);
+    const src = $<HTMLSelectElement>('src');
+    src.insertAdjacentHTML('beforeend', Object.entries(sourceLabels).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''));
+    s.users.filter((u) => u.role !== 'Bayi').forEach((u) => $('owner').insertAdjacentHTML('beforeend', `<option value="${u.id}">${esc(u.name)}</option>`));
+
+    function filtered() {
+      const t = $<HTMLInputElement>('q').value.toLocaleLowerCase('tr');
+      const o = $<HTMLSelectElement>('owner').value;
+      const ow = o === 'me' ? me()?.id : o;
+      return s.leads.filter((l) => (!src.value || l.source === src.value) && (!ow || l.owner === ow) && (!t || `${l.name} ${l.id} ${boatName(s, l.boat)} ${l.email ?? ''}`.toLocaleLowerCase('tr').includes(t)));
+    }
+    const late = (l: Lead) => l.stage === 'yeni' && (Date.now() - Date.parse(l.at)) / 36e5 > s.settings.leadSla;
+
+    function render() {
+      const list = filtered();
+      const open = s.leads.filter((l) => !['kazanildi', 'kaybedildi'].includes(l.stage));
+      const pipe = open.reduce((a, l) => a + (l.offer ?? s.boats.find((b) => b.slug === l.boat)?.price ?? 0), 0);
+      $('sum').textContent = `${open.length} açık talep · boru hattı ${eur(pipe)} · ${s.leads.filter(late).length} talep yanıt süresini aştı`;
+      document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+      $('kanban').hidden = view !== 'kanban';
+      $('list').hidden = view !== 'liste';
+      if (view === 'kanban') {
+        $('kanban').innerHTML = stages.map((st) => {
+          const col = list.filter((l) => l.stage === st);
+          const sum = col.reduce((a, l) => a + (l.offer ?? 0), 0);
+          return `<section class="kb__col" data-stage="${st}" aria-label="${stageLabels[st]}">
+            <div class="kb__h"><span class="pill pill--${st}">${stageLabels[st]}</span><i>${col.length}</i>${sum ? `<span class="sum">${eur(sum)}</span>` : ''}</div>
+            ${col.map((l) => `<article class="kcard" draggable="true" data-id="${l.id}" tabindex="0">
+              <strong>${esc(l.name)}</strong>
+              <span class="b">${esc(boatName(s, l.boat))}</span>
+              ${l.offer ? `<span>Teklif: <b>${eur(l.offer)}</b></span>` : ''}
+              <span class="f"><span class="tag">${sourceLabels[l.source]}</span><span class="${late(l) ? 'late' : ''}">${ago(l.at)}</span><span class="avatar avatar--sm" title="${esc(userName(s, l.owner))}">${initials(userName(s, l.owner))}</span></span>
+            </article>`).join('')}
+          </section>`;
+        }).join('');
+      } else {
+        document.querySelector('#list tbody')!.innerHTML = list.map((l) => `<tr data-id="${l.id}" style="cursor:pointer">
+          <td><span class="t">${esc(l.name)}</span><span class="s">${l.id} · ${esc(l.email ?? '')}</span></td>
+          <td>${esc(boatName(s, l.boat))}</td><td><span class="tag">${sourceLabels[l.source]}</span></td>
+          <td><span class="pill pill--${l.stage}">${stageLabels[l.stage]}</span></td><td>${esc(userName(s, l.owner))}</td>
+          <td class="r s ${late(l) ? 'late' : ''}">${ago(l.at)}</td></tr>`).join('');
+      }
+    }
+
+    function move(id: string, st: Stage) {
+      const l = s.leads.find((x) => x.id === id)!;
+      if (l.stage === st) return;
+      const prev = l.stage;
+      l.stage = st;
+      l.notes.push({ at: new Date().toISOString(), who: me()?.name ?? '', text: `Aşama: ${stageLabels[prev]} → ${stageLabels[st]}` });
+      save(s);
+      log(`${l.id} talebini “${stageLabels[st]}” aşamasına taşıdı`, `/yonetim/talepler?id=${l.id}`);
+      paintCounts();
+      render();
+      if (openId === id) openLead(id);
+      toast(`${l.name} → ${stageLabels[st]}`, () => { l.stage = prev; l.notes.pop(); save(s); paintCounts(); render(); if (openId === id) openLead(id); });
+    }
+
+    /* drag and drop */
+    const kb = $('kanban');
+    kb.addEventListener('dragstart', (e) => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('.kcard');
+      if (!c) return;
+      e.dataTransfer!.setData('text/plain', c.dataset.id!);
+      e.dataTransfer!.effectAllowed = 'move';
+      c.classList.add('dragging');
+    });
+    kb.addEventListener('dragend', (e) => (e.target as HTMLElement).classList?.remove('dragging'));
+    kb.addEventListener('dragover', (e) => {
+      const col = (e.target as HTMLElement).closest<HTMLElement>('.kb__col');
+      if (!col) return;
+      e.preventDefault();
+      kb.querySelectorAll('.over').forEach((x) => x !== col && x.classList.remove('over'));
+      col.classList.add('over');
+    });
+    kb.addEventListener('dragleave', (e) => { if (e.target === e.currentTarget) kb.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); });
+    kb.addEventListener('drop', (e) => {
+      const col = (e.target as HTMLElement).closest<HTMLElement>('.kb__col');
+      kb.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
+      if (!col) return;
+      e.preventDefault();
+      move(e.dataTransfer!.getData('text/plain'), col.dataset.stage as Stage);
+    });
+    const pickCard = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.kcard, tr[data-id]');
+    document.addEventListener('click', (e) => { const c = pickCard(e); if (c && !c.closest('.drawer')) openLead(c.dataset.id!); });
+    kb.addEventListener('keydown', (e) => { const c = pickCard(e); if (c && e.key === 'Enter') openLead(c.dataset.id!); });
+
+    /* drawer */
+    const drawer = $('drawer');
+    const scrim = $('scrim');
+    let openId = '';
+    function openLead(id: string) {
+      const l = s.leads.find((x) => x.id === id);
+      if (!l) return;
+      openId = id;
+      history.replaceState(null, '', `?id=${id}`);
+      const b = s.boats.find((x) => x.slug === l.boat);
+      $('d-id').textContent = `${l.id} · ${sourceLabels[l.source]} · ${new Date(l.at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })}`;
+      $('d-name').textContent = l.name;
+      $('d-body').innerHTML = `
+        <div class="stagebar" role="group" aria-label="Aşama">${stages.map((st) => `<button type="button" data-stage="${st}" aria-pressed="${l.stage === st}">${stageLabels[st]}</button>`).join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${l.phone ? `<a class="btn btn--sm btn--ghost" href="tel:${esc(l.phone.replace(/\s/g, ''))}">${icon('phone')}${esc(l.phone)}</a>` : ''}
+          ${l.email ? `<a class="btn btn--sm btn--ghost" href="mailto:${esc(l.email)}">${icon('mail')}${esc(l.email)}</a>` : ''}
+        </div>
+        ${b ? `<a class="cell-boat card" style="padding:10px" href="/yonetim/ilan?id=${b.slug}">${b.slug.startsWith('yeni-') ? '' : `<img class="thumb" src="/boats/${b.slug}/card.jpg" alt="">`}<span><span class="t" style="font-weight:600;display:block">${b.year} ${esc(b.make)} ${esc(b.model)}</span><span class="mute" style="font-size:12px">${eur(b.price)} · ${esc(b.city)}</span></span></a>` : ''}
+        <dl class="kv">
+          <dt>Tekne</dt><dd><select class="sel" id="d-boat" style="height:32px;max-width:100%">${s.boats.map((x) => `<option value="${x.slug}" ${x.slug === l.boat ? "selected" : ""}>${esc(x.make)} ${esc(x.model)}</option>`).join("")}</select></dd>
+          <dt>Konu</dt><dd>${esc(l.subject ?? '—')}</dd>
+          ${l.date ? `<dt>Tercih edilen gün</dt><dd>${esc(l.date)}</dd>` : ''}
+          <dt>Mesaj</dt><dd>${esc(l.msg ?? '—')}</dd>
+          <dt>Sorumlu</dt><dd><select class="sel" id="d-owner" style="height:32px">${s.users.filter((u) => u.role !== 'Bayi').map((u) => `<option value="${u.id}" ${u.id === l.owner ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></dd>
+          <dt>Teklif</dt><dd><span class="unit" data-u="EUR" style="display:inline-block"><input class="inp" id="d-offer" type="number" step="1000" value="${l.offer ?? ''}" placeholder="—" style="height:32px;width:180px"></span></dd>
+        </dl>
+        <div>
+          <h3 style="font-size:14px;margin-bottom:10px">Notlar ve geçmiş</h3>
+          <form id="d-note" style="display:grid;gap:8px;margin-bottom:16px"><textarea class="ta" style="min-height:70px" placeholder="Görüşme notu ekleyin…" required></textarea><button class="btn btn--sm" style="justify-self:end">Not ekle</button></form>
+          <ul class="timeline">${[...l.notes].reverse().map((n) => `<li><span class="avatar avatar--sm">${initials(n.who)}</span><span>${esc(n.text)}<br><span class="when">${esc(n.who)} · ${ago(n.at)}</span></span></li>`).join('')}
+            <li><span class="avatar avatar--sm">${initials(l.name)}</span><span>Talep oluşturuldu (${sourceLabels[l.source]})<br><span class="when">${ago(l.at)}</span></span></li></ul>
+        </div>`;
+      drawer.classList.add('on');
+      drawer.setAttribute('aria-hidden', 'false');
+      scrim.classList.add('on');
+      $('d-close').focus({ preventScroll: true });
+      $('d-body').querySelectorAll<HTMLButtonElement>('.stagebar button').forEach((x) => x.addEventListener('click', () => move(l.id, x.dataset.stage as Stage)));
+      $('d-boat').addEventListener('change', (e) => { l.boat = (e.target as HTMLSelectElement).value; save(s); render(); openLead(l.id); });
+      $('d-owner').addEventListener('change', (e) => { l.owner = (e.target as HTMLSelectElement).value; save(s); render(); toast(`Sorumlu: ${userName(s, l.owner)}`); });
+      $('d-offer').addEventListener('change', (e) => { const v = (e.target as HTMLInputElement).value; l.offer = v ? Number(v) : undefined; save(s); render(); toast('Teklif kaydedildi'); });
+      $<HTMLFormElement>('d-note').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const ta = (e.target as HTMLFormElement).querySelector('textarea')!;
+        if (!ta.value.trim()) return;
+        l.notes.push({ at: new Date().toISOString(), who: me()?.name ?? '', text: ta.value.trim() });
+        if (l.stage === 'yeni') l.stage = 'gorusme';
+        save(s); paintCounts(); render(); openLead(l.id);
+      });
+    }
+    function closeLead() {
+      openId = '';
+      drawer.classList.remove('on');
+      drawer.setAttribute('aria-hidden', 'true');
+      scrim.classList.remove('on');
+      history.replaceState(null, '', location.pathname);
+    }
+    $('d-close').addEventListener('click', closeLead);
+    scrim.addEventListener('click', closeLead);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId && $('cmdk').hidden) closeLead(); });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view!; localStorage.setItem('tp-leads-view', view); render(); }));
+    ['q', 'src', 'owner'].forEach((id) => $(id).addEventListener('input', render));
+    $('add').addEventListener('click', () => {
+      const name = prompt('Müşteri adı soyadı');
+      if (!name?.trim()) return;
+      const l: Lead = { id: `L-${1100 + s.leads.length}`, at: new Date().toISOString(), name: name.trim(), boat: s.boats.find((b) => b.status === 'yayinda')!.slug, source: 'telefon', subject: 'Telefon görüşmesi', stage: 'yeni', owner: me()?.id ?? 'u1', notes: [] };
+      s.leads.unshift(l);
+      save(s);
+      log(`${l.name} için telefon talebi açtı`, `/yonetim/talepler?id=${l.id}`);
+      paintCounts();
+      render();
+      openLead(l.id);
+    });
+
+    render();
+    const q0 = new URLSearchParams(location.search).get('id');
+    if (q0) openLead(q0);
+  </script>
+</Admin>

@@ -1,0 +1,183 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/cormorant-garamond/300.css';
+import '@fontsource/cormorant-garamond/300-italic.css';
+import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import 'lenis/dist/lenis.css';
+import '../../../styles/global.css';
+import { boats, boatTitle, dealerById, typeLabels, formatPrice, hullName, type Boat } from '../../../data/boats';
+import { tourChapters } from '../../../data/tour';
+
+export function getStaticPaths() {
+  return boats.map((b) => ({ params: { slug: b.slug }, props: { boat: b } }));
+}
+const { boat: b } = Astro.props as { boat: Boat };
+const chapters = tourChapters(b);
+const dealer = dealerById(b.dealer);
+const n = (v: number, d = 0) => v.toLocaleString('tr-TR', { maximumFractionDigits: d });
+const specs: [string, string][] = [
+  ['Model', `${b.make} ${b.model}`],
+  ['Yıl', String(b.year)],
+  ['Tür', `${typeLabels[b.type]} · ${b.category}`],
+  ['Boy / En / Su çekimi', `${n(b.length, 1)} m / ${n(b.beam, 1)} m / ${n(b.draft, 1)} m`],
+  ['Motor', `${b.engine.count} × ${n(b.engine.hp)} hp ${b.engine.make}`],
+  ['Motor saati', `${n(b.engine.hours)} saat`],
+  ['Hız (azami / seyir)', `${b.maxSpeed} / ${b.cruiseSpeed} kn`],
+  ['Yakıt / su', `${n(b.fuelCap)} L / ${n(b.waterCap)} L`],
+  ['Kabin / yatak / banyo', `${b.cabins} / ${b.berths} / ${b.heads}`],
+  ['Gövde', `${b.hullMaterial}, ${b.hullType}`],
+];
+const tour = { build: b.build, hullName: hullName(b), homePort: b.city };
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#06111a" />
+    <title>{boatTitle(b)} · 3B drone turu · Teknepazarı</title>
+    <meta name="description" content={`${boatTitle(b)}: tekneyi drone ile dışından içine kadar gezin.`} />
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body data-inside="0">
+    <div class="loader" aria-hidden="true">
+      <div class="loader__mark">{b.make}<span>{b.model}</span></div>
+      <div class="loader__line"><i></i></div>
+      <div class="loader__note">Drone hazırlanıyor</div>
+    </div>
+
+    <canvas id="webgl" aria-label={`${boatTitle(b)} 3B sanal tur`}></canvas>
+
+    <header class="topbar">
+      <a class="logo" href="/" aria-label="Teknepazarı ana sayfa">
+        <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 16h36l-5 6H8z" /><path d="M10 15l4-9h11l6 9z" opacity=".55" /></svg>
+        <span>TEKNE</span><em>pazarı</em>
+      </a>
+      <nav class="menu">
+        <a href={`/tekne/${b.slug}`}>← İlana dön</a>
+        <a href="#model">Özellikler</a>
+        <a href="#iletisim">İletişim</a>
+      </nav>
+      <div class="actions">
+        <button id="sound" class="sound" aria-pressed="false" aria-label="Ortam sesi">
+          <span></span><span></span><span></span><span></span>
+          <b>Ses</b>
+        </button>
+        <a class="btn btn--ghost" href="#iletisim">Gösterim iste</a>
+      </div>
+    </header>
+
+    <div class="hud" aria-hidden="true">
+      <div class="frame"><i></i><i></i><i></i><i></i></div>
+      <div class="reticle"><i></i></div>
+      <div class="telemetry">
+        <div class="rec"><b></b>REC <span id="h-tc">00:00:00</span> · 4K 60</div>
+        <div class="row"><span>ALT</span><strong id="h-alt">0.0</strong><em>m</em></div>
+        <div class="row"><span>SPD</span><strong id="h-spd">0.0</strong><em>kn</em></div>
+        <div class="row"><span>HDG</span><strong id="h-hdg">000</strong><em>°</em></div>
+        <div class="row"><span>DST</span><strong id="h-dst">0</strong><em>m</em></div>
+        <div class="gps" id="h-gps">37°02.076'N  27°25.830'E</div>
+        <div class="mode" id="h-mode">SEYİR · GPS</div>
+      </div>
+      <div class="progress"><i></i></div>
+    </div>
+
+    <nav class="chapters" aria-label="Tur bölümleri">
+      {chapters.map((c, i) => (
+        <button data-goto={i} aria-label={c.nav}>
+          <span>{c.nav}</span>
+          <i></i>
+        </button>
+      ))}
+    </nav>
+
+    <div class="panels">
+      {chapters.map((c, i) => (
+        <article class={`panel panel--${c.align}`} data-i={i}>
+          <p class="eyebrow">{c.eyebrow}</p>
+          {i === 0 ? <h1 set:html={c.title} /> : <h2 set:html={c.title} />}
+          <p class="lead">{c.text}</p>
+          {c.stats && (
+            <dl class="stats">
+              {c.stats.map(([v, k]) => (
+                <div>
+                  <dt>{v}</dt>
+                  <dd>{k}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {i === 0 && (
+            <div class="scrollcue">
+              <i></i>
+              <span>Kaydırın</span>
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+
+    <main id="top">
+      <section id="flight" style={`height: calc(${chapters.length - 1} * 115vh + 100vh)`} aria-hidden="true"></section>
+
+      <div class="content">
+        <section id="model" class="block tech">
+          <div class="tech__table" style="grid-column: 1 / -1">
+            <p class="eyebrow">{boatTitle(b)}</p>
+            <h2 class="display sm">{formatPrice(b.price)} <em>{b.price ? (b.vatIncluded ? 'KDV dahil' : 'KDV hariç') : ''}</em></h2>
+            <dl>
+              {specs.map(([k, v]) => (
+                <div>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p style="margin-top:2rem"><a class="btn btn--solid" href={`/tekne/${b.slug}`}>İlanın tamamını gör</a></p>
+          </div>
+        </section>
+
+        <section id="iletisim" class="block cta">
+          <div class="cta__copy">
+            <p class="eyebrow">Özel gösterim</p>
+            <h2 class="display">{b.model}’i <em>denizde</em> görün.</h2>
+            <p class="lead">{dealer.name}, {dealer.city}. Tekneyi kaptanla birlikte, size uygun bir günde denizde gezin.</p>
+            <ul class="contact">
+              <li><span>Satıcı</span>{dealer.name}</li>
+              <li><span>Telefon</span>{dealer.phone}</li>
+              <li><span>Konum</span>{b.city}, {b.country}</li>
+            </ul>
+          </div>
+          <form id="lead" class="form" novalidate data-boat={b.slug}>
+            <div class="form__fields">
+              <label><span>Ad Soyad</span><input name="name" autocomplete="name" required /></label>
+              <label><span>Telefon</span><input name="phone" type="tel" autocomplete="tel" /></label>
+              <label><span>E-posta</span><input name="email" type="email" autocomplete="email" /></label>
+              <label><span>Tercih edilen tarih</span><input name="date" type="date" /></label>
+              <label class="full"><span>Notunuz</span><textarea name="msg" rows="3"></textarea></label>
+              <button class="btn btn--solid full" type="submit">Gösterim talep et</button>
+              <p class="form__note full">Bu bir demo formudur; bilgiler hiçbir yere gönderilmez.</p>
+            </div>
+            <div class="form__done">
+              <strong>Teşekkürler.</strong>
+              <p>{dealer.name} 24 saat içinde sizinle iletişime geçecek.</p>
+            </div>
+          </form>
+        </section>
+
+        <footer class="footer">
+          <div class="logo"><span>TEKNE</span><em>pazarı</em></div>
+          <p>Demo platform. Tüm marka, bayi ve ilanlar kurgusaldır; görseller gerçek zamanlı 3B olarak üretilmiştir.</p>
+        </footer>
+      </div>
+    </main>
+
+    <script is:inline type="application/json" id="tour-data" set:html={JSON.stringify(tour)}></script>
+    <script>
+      import { start } from '../../../scripts/experience';
+      start(JSON.parse(document.getElementById('tour-data')!.textContent!));
+    </script>
+  </body>
+</html>

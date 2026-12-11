@@ -1,0 +1,104 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import '../styles/admin.css';
+import Icon from '../components/admin/Icon.astro';
+
+type Props = { title: string; active: string };
+const { title, active } = Astro.props;
+const groups: { label: string; items: [string, string, string, string?][] }[] = [
+  { label: 'Genel', items: [['panel', 'Gösterge paneli', '/yonetim', 'grid']] },
+  {
+    label: 'Satış',
+    items: [
+      ['talepler', 'Talepler', '/yonetim/talepler', 'inbox'],
+      ['ilanlar', 'İlanlar', '/yonetim/ilanlar', 'boat'],
+      ['onay', 'Onay kuyruğu', '/yonetim/onay', 'check'],
+    ],
+  },
+  { label: 'Ağ', items: [['bayiler', 'Bayiler', '/yonetim/bayiler', 'store']] },
+  { label: 'Sistem', items: [['ayarlar', 'Ayarlar ve kullanıcılar', '/yonetim/ayarlar', 'cog']] },
+];
+---
+
+<!doctype html>
+<html lang="tr" class="locked">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title} · Yönetim · Teknepazarı</title>
+    <link rel="icon" href="/favicon.svg" />
+    <script is:inline>
+      // Demo gate. Real auth happens on the server (session cookie + 2FA), never in the browser.
+      if (!sessionStorage.getItem('tp-session')) location.replace('/yonetim/giris?next=' + encodeURIComponent(location.pathname + location.search));
+      else document.documentElement.classList.remove('locked');
+    </script>
+  </head>
+  <body>
+    <div class="adm">
+      <aside class="side" id="side" aria-label="Yönetim menüsü">
+        <a class="side__brand" href="/yonetim">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#16324a" /><path d="M5 19h22l-3.5 5H9z" fill="#c7a46c" /><path d="M10 18l3-7h7l3.5 7z" fill="#ede3d1" /></svg>
+          <span>TEKNE<em>pazarı</em><small>YÖNETİM</small></span>
+        </a>
+        <nav>
+          {
+            groups.map((g) => (
+              <>
+                <h6>{g.label}</h6>
+                {g.items.map(([id, label, href, icon]) => (
+                  <a href={href} aria-current={active === id ? 'page' : undefined}>
+                    <Icon name={icon!} />
+                    {label}
+                    {(id === 'talepler' || id === 'onay') && <b data-count={id} />}
+                  </a>
+                ))}
+              </>
+            ))
+          }
+          <h6>Site</h6>
+          <a href="/" target="_blank" rel="noopener"><Icon name="external" />Siteyi aç</a>
+        </nav>
+        <p class="env">Demo ortamı · veriler bu tarayıcıda saklanır</p>
+        <div class="side__foot">
+          <span class="avatar" data-me-initials></span>
+          <div><strong data-me-name></strong><span data-me-role></span></div>
+          <button type="button" id="logout" title="Çıkış yap" aria-label="Çıkış yap"><Icon name="logout" /></button>
+        </div>
+      </aside>
+      <div class="main">
+        <header class="top">
+          <button class="iconbtn menu" type="button" id="menu" aria-label="Menüyü aç"><Icon name="menu" /></button>
+          <button class="search-trigger" type="button" id="open-cmdk"><Icon name="search" />İlan, talep, sayfa ara…<kbd>Ctrl K</kbd></button>
+          <div class="top__tools">
+            <a class="btn btn--sm btn--ghost" href="/yonetim/ilan?yeni=1"><Icon name="plus" />Yeni ilan</a>
+            <div style="position:relative">
+              <button class="iconbtn" type="button" id="bell" aria-label="Bildirimler" aria-expanded="false"><Icon name="bell" /><span class="dotcount" data-count="bell"></span></button>
+              <div class="menu-pop" id="bell-pop" hidden>
+                <h4>Son hareketler</h4>
+                <ul class="feed" id="bell-feed"></ul>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main class="content">
+          <slot />
+        </main>
+      </div>
+    </div>
+    <div class="scrim" id="scrim"></div>
+    <div class="cmdk" id="cmdk" hidden role="dialog" aria-modal="true" aria-label="Hızlı arama">
+      <div class="cmdk__box">
+        <div class="cmdk__in"><Icon name="search" /><input id="cmdk-q" placeholder="Ne arıyorsunuz?" autocomplete="off" /><kbd>Esc</kbd></div>
+        <ul id="cmdk-list" role="listbox"></ul>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      import '../scripts/admin/shell';
+    </script>
+  </body>
+</html>

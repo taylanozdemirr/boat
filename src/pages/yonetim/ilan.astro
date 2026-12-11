@@ -1,0 +1,373 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Icon from '../../components/admin/Icon.astro';
+import { typeLabels, dealers, badgeLabels } from '../../data/boats';
+
+const fuels = ['Dizel', 'Benzin', 'Elektrik', 'Hibrit'];
+const mats = ['GRP', 'Kompozit', 'Ahşap', 'Alüminyum', 'Çelik'];
+const hulls: [string, string][] = ([
+  [0, 'Varsayılan'], [0xf3f4f2, 'Beyaz'], [0xefe9df, 'Kırık beyaz'], [0x9aa3ab, 'Gümüş'],
+  [0x2b3a4c, 'Antrasit'], [0x1d2c3d, 'Lacivert'], [0x23384f, 'Gece mavisi'], [0x10404a, 'Petrol'],
+] as [number, string][]).map(([v, n]) => [v ? String(v) : '', n]);
+---
+
+<Admin title="İlan düzenle" active="ilanlar">
+  <div class="page-h">
+    <div>
+      <div class="crumb"><a href="/yonetim/ilanlar">İlanlar</a><span>/</span><span id="crumb">Düzenle</span></div>
+      <h1 id="title">İlan</h1>
+      <p id="meta"></p>
+    </div>
+    <div class="acts">
+      <a class="btn btn--ghost" id="view" target="_blank" rel="noopener"><Icon name="eye" />Sitede gör</a>
+      <a class="btn btn--ghost" id="tour" target="_blank" rel="noopener"><Icon name="cube" />3B tur</a>
+      <button class="btn" type="button" id="save-top">Kaydet</button>
+    </div>
+  </div>
+
+  <form class="editor" id="f" novalidate>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-tab="genel">Genel</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="teknik">Teknik özellikler</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="aciklama">Açıklama ve donanım</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="model">3B model ve fotoğraflar</button>
+      </div>
+
+      <section class="pane form" data-pane="genel">
+        <div class="row3">
+          <label class="fld"><span>Marka</span><input class="inp" data-f="make" required /></label>
+          <label class="fld"><span>Model</span><input class="inp" data-f="model" required /></label>
+          <label class="fld"><span>Model yılı</span><input class="inp" type="number" data-f="year" data-t="num" min="1950" max="2030" required /></label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span>Tekne türü</span><select class="sel" data-f="type">{Object.entries(typeLabels).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+          <label class="fld"><span>Kategori</span><input class="inp" data-f="category" placeholder="Flybridge yat, RIB…" /></label>
+          <label class="fld"><span>Durum</span><select class="sel" data-f="condition"><option value="ikinci-el">İkinci el</option><option value="yeni">Sıfır</option></select></label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span>Fiyat</span><span class="unit" data-u="EUR"><input class="inp" type="number" data-f="price" data-t="numnull" min="0" step="1000" placeholder="Boş: fiyat sorunuz" /></span></label>
+          <label class="fld"><span>Önceki fiyat</span><span class="unit" data-u="EUR"><input class="inp" type="number" data-f="oldPrice" data-t="numnull" min="0" step="1000" /></span><small>Doluysa sitede “Fiyat düştü” gösterilir.</small></label>
+          <label class="fld"><span>KDV</span><select class="sel" data-f="vatIncluded" data-t="bool"><option value="false">KDV hariç</option><option value="true">KDV dahil</option></select></label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span>Bayi</span><select class="sel" data-f="dealer">{dealers.map((d) => <option value={d.id}>{d.name}</option>)}</select></label>
+          <label class="fld"><span>Bağlama limanı</span><input class="inp" data-f="city" required /></label>
+          <label class="fld"><span>Ülke</span><input class="inp" data-f="country" /></label>
+        </div>
+        <div class="fld">
+          <span>Rozetler</span>
+          <div class="checks">{Object.entries(badgeLabels).map(([k, v]) => <label><input type="checkbox" data-badge={k} />{v}</label>)}</div>
+        </div>
+      </section>
+
+      <section class="pane form" data-pane="teknik" hidden>
+        <div class="row4">
+          <label class="fld"><span>Boy</span><span class="unit" data-u="m"><input class="inp" type="number" step="0.1" data-f="length" data-t="num" min="4" max="60" required /></span></label>
+          <label class="fld"><span>En</span><span class="unit" data-u="m"><input class="inp" type="number" step="0.1" data-f="beam" data-t="num" /></span></label>
+          <label class="fld"><span>Su çekimi</span><span class="unit" data-u="m"><input class="inp" type="number" step="0.1" data-f="draft" data-t="num" /></span></label>
+          <label class="fld"><span>Deplasman</span><span class="unit" data-u="t"><input class="inp" type="number" step="0.1" data-f="displacement" data-t="num" /></span></label>
+        </div>
+        <div class="row4">
+          <label class="fld"><span>Motor</span><input class="inp" data-f="engine.make" /></label>
+          <label class="fld"><span>Motor adedi</span><input class="inp" type="number" data-f="engine.count" data-t="num" min="0" max="4" /></label>
+          <label class="fld"><span>Toplam güç</span><span class="unit" data-u="hp"><input class="inp" type="number" data-f="engine.hp" data-t="num" /></span></label>
+          <label class="fld"><span>Motor saati</span><span class="unit" data-u="sa"><input class="inp" type="number" data-f="engine.hours" data-t="num" /></span></label>
+        </div>
+        <div class="row4">
+          <label class="fld"><span>Yakıt</span><select class="sel" data-f="fuel">{fuels.map((v) => <option>{v}</option>)}</select></label>
+          <label class="fld"><span>Gövde malzemesi</span><select class="sel" data-f="hullMaterial">{mats.map((v) => <option>{v}</option>)}</select></label>
+          <label class="fld"><span>Gövde tipi</span><input class="inp" data-f="hullType" /></label>
+          <label class="fld"><span>Azami hız</span><span class="unit" data-u="kn"><input class="inp" type="number" data-f="maxSpeed" data-t="num" /></span></label>
+        </div>
+        <div class="row4">
+          <label class="fld"><span>Seyir hızı</span><span class="unit" data-u="kn"><input class="inp" type="number" data-f="cruiseSpeed" data-t="num" /></span></label>
+          <label class="fld"><span>Yakıt tankı</span><span class="unit" data-u="L"><input class="inp" type="number" data-f="fuelCap" data-t="num" /></span></label>
+          <label class="fld"><span>Su tankı</span><span class="unit" data-u="L"><input class="inp" type="number" data-f="waterCap" data-t="num" /></span></label>
+          <label class="fld"><span>Misafir</span><input class="inp" type="number" data-f="guests" data-t="num" /></label>
+        </div>
+        <div class="row4">
+          <label class="fld"><span>Kabin</span><input class="inp" type="number" data-f="cabins" data-t="num" min="0" /></label>
+          <label class="fld"><span>Yatak</span><input class="inp" type="number" data-f="berths" data-t="num" min="0" /></label>
+          <label class="fld"><span>Banyo</span><input class="inp" type="number" data-f="heads" data-t="num" min="0" /></label>
+        </div>
+      </section>
+
+      <section class="pane form" data-pane="aciklama" hidden>
+        <label class="fld"><span>İlan açıklaması</span><textarea class="ta" data-f="description" rows="7" style="min-height:170px"></textarea><small id="desc-count"></small></label>
+        <div class="fld">
+          <span>Öne çıkan donanım</span>
+          <div class="chips" id="features"><input id="feat-in" placeholder="Yazıp Enter’a basın…" aria-label="Donanım ekle" /></div>
+          <small>Sürükleyerek değil, sırayla eklenir; ilk 6 madde ilan sayfasında üstte gösterilir.</small>
+        </div>
+      </section>
+
+      <section class="pane form" data-pane="model" hidden>
+        <p class="mute" style="margin:0">Model, ilan bilgilerinden üretilir. Buradaki ayarlar sağdaki önizlemeye anında yansır; kaydettiğinizde 3B tur ve fotoğraflar bu modeli kullanır.</p>
+        <div class="row3">
+          <label class="fld" data-only="motoryat"><span>Güverte sayısı</span><select class="sel" data-f="build.decks" data-t="num"><option value="1">1 · Sport cruiser</option><option value="2">2 · Flybridge</option><option value="3">3 · Süper yat</option></select></label>
+          <label class="fld" data-only="katamaran"><span>Tahrik</span><select class="sel" data-f="build.power" data-t="bool"><option value="false">Yelkenli</option><option value="true">Motorlu</option></select></label>
+          <label class="fld" data-only="surat"><span>Gövde</span><select class="sel" data-f="build.rib" data-t="bool"><option value="false">Sert gövde</option><option value="true">RIB (şişme yaka)</option></select></label>
+          <label class="fld" data-only="surat"><span>Konsol üstü</span><select class="sel" data-f="build.ttop" data-t="bool"><option value="false">Açık</option><option value="true">T-top</option></select></label>
+          <label class="fld"><span>Işık</span><select class="sel" data-f="build.light"><option value="golden">Gün batımı</option><option value="day">Gündüz</option><option value="morning">Sabah</option></select></label>
+        </div>
+        <div class="fld">
+          <span>Gövde rengi</span>
+          <div class="swatches" id="hull">{hulls.map(([v, n]) => <button type="button" data-v={v} title={n} aria-label={n} aria-pressed="false" style={`background:${v ? '#' + Number(v).toString(16).padStart(6, '0') : 'conic-gradient(#fff 0 25%, #ccc 0 50%, #fff 0 75%, #ccc 0)'}`}></button>)}</div>
+        </div>
+        <div class="fld">
+          <span>Fotoğraflar</span>
+          <div class="photos" id="photos"></div>
+          <small id="photo-note">Fotoğraflar 3B modelden 1600×1000 çözünürlükte üretilir. Gerçek çekim fotoğrafları da yüklenebilir.</small>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn--ghost" type="button" id="regen"><Icon name="refresh" />Fotoğrafları modelden üret</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="editor__aside">
+      <div class="card">
+        <div class="preview3d" id="p3d"><span class="hint">Sürükle: döndür · Tekerlek: yakınlaş</span></div>
+        <div class="card__b">
+          <div class="pcard" id="pcard"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__h"><h2>Yayın</h2></div>
+        <div class="card__b form" style="gap:12px">
+          <label class="fld"><span>Durum</span><select class="sel" data-f="status"><option value="yayinda">Yayında</option><option value="taslak">Taslak</option><option value="satildi">Satıldı</option><option value="arsiv">Arşiv</option></select></label>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600"><span>İlan kalitesi</span><span id="score"></span></div>
+            <div class="meter"><i id="meter"></i></div>
+            <ul class="checklist" id="checks"></ul>
+          </div>
+          <button class="btn btn--danger" type="button" id="del"><Icon name="trash" />İlanı sil</button>
+        </div>
+      </div>
+    </aside>
+  </form>
+
+  <div class="savebar" id="savebar"><span>Kaydedilmemiş değişiklikler var.</span><button class="btn btn--sm btn--ghost" type="button" id="discard">Vazgeç</button><button class="btn btn--sm btn--brass" type="button" id="save">Kaydet</button></div>
+
+  <script>
+    import { load, save, log, statusLabels, eur, num, esc, type ABoat } from '../../scripts/admin/store';
+    import { toast } from '../../scripts/admin/shell';
+    import { createPreview } from '../../scripts/admin/preview3d';
+    import { typeLabels, dealers, boats as baseBoats, hullName, type Badge, type BoatType } from '../../data/boats';
+
+    const s = load();
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = $<HTMLFormElement>('f');
+    const qs = new URLSearchParams(location.search);
+    const isNew = qs.has('yeni') && !qs.get('id');
+    const prefill = qs.get('basvuru');
+
+    const blank = (): ABoat => ({
+      slug: `yeni-${Date.now().toString(36)}`, make: '', model: '', year: new Date().getFullYear(), type: 'motoryat', category: '', condition: 'ikinci-el',
+      length: 14, beam: 4.2, draft: 1.2, displacement: 12, price: null, vatIncluded: false, city: '', country: 'Türkiye', fuel: 'Dizel', hullType: 'Planing',
+      hullMaterial: 'GRP', engine: { make: 'İkiz dizel', count: 2, hp: 600, hours: 0 }, maxSpeed: 30, cruiseSpeed: 24, fuelCap: 1200, waterCap: 400,
+      cabins: 2, berths: 4, heads: 1, guests: 8, dealer: dealers[0].id, badges: [], listed: new Date().toISOString().slice(0, 10), description: '', features: [],
+      build: { kind: 'motoryat', L: 14, decks: 1, light: 'golden' }, status: 'taslak', views: 0, tours: 0, tourDone: 0, updated: new Date().toISOString(),
+    });
+
+    let orig = isNew ? null : s.boats.find((b) => b.slug === qs.get('id'));
+    if (!isNew && !orig) { location.replace('/yonetim/ilanlar'); throw new Error('not found'); }
+    let b: ABoat = structuredClone(orig ?? blank());
+    if (isNew && prefill) {
+      const sub = s.subs.find((x) => x.id === prefill);
+      if (sub) {
+        const [make, ...rest] = sub.make.split(' ');
+        Object.assign(b, { make, model: rest.join(' '), type: sub.type, year: sub.year ?? b.year, length: sub.length ?? b.length, price: sub.price ?? null, city: sub.city ?? '', description: sub.msg ?? '' });
+        b.build = { kind: sub.type as BoatType, L: b.length, light: 'golden', ...(sub.type === 'motoryat' ? { decks: b.length > 20 ? 2 : 1 } : {}) };
+      }
+    }
+    const hasPhotos = baseBoats.some((x) => x.slug === b.slug);
+
+    /* field binding: data-f="engine.hp" + data-t = num | numnull | bool */
+    const get = (o: any, p: string) => p.split('.').reduce((a, k) => a?.[k], o);
+    const put = (o: any, p: string, v: unknown) => { const ks = p.split('.'); const last = ks.pop()!; const t = ks.reduce((a, k) => (a[k] ??= {}), o); if (v === undefined) delete t[last]; else t[last] = v; };
+    const fields = [...document.querySelectorAll<HTMLInputElement>('[data-f]')];
+    function fill() {
+      fields.forEach((el) => { const v = get(b, el.dataset.f!); el.value = v == null ? (el.dataset.t === 'bool' ? 'false' : el.tagName === 'SELECT' && el.dataset.t === 'num' ? '1' : '') : String(v); });
+      document.querySelectorAll<HTMLInputElement>('[data-badge]').forEach((c) => (c.checked = b.badges.includes(c.dataset.badge as Badge)));
+      paintFeatures();
+      paintHull();
+    }
+    function read(el: HTMLInputElement) {
+      const t = el.dataset.t;
+      const v = el.value.trim();
+      const val = t === 'num' ? (v === '' ? 0 : Number(v)) : t === 'numnull' ? (v === '' ? undefined : Number(v)) : t === 'bool' ? v === 'true' : v;
+      put(b, el.dataset.f!, el.dataset.f === 'price' && val === undefined ? null : val);
+    }
+
+    /* features */
+    const feats = $('features');
+    const featIn = $<HTMLInputElement>('feat-in');
+    function paintFeatures() {
+      feats.querySelectorAll('span').forEach((x) => x.remove());
+      b.features.forEach((f, i) => featIn.insertAdjacentHTML('beforebegin', `<span>${esc(f)}<button type="button" data-rm="${i}" aria-label="${esc(f)} kaldır">×</button></span>`));
+    }
+    featIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && featIn.value.trim()) { e.preventDefault(); b.features.push(featIn.value.trim()); featIn.value = ''; paintFeatures(); changed(); }
+      if (e.key === 'Backspace' && !featIn.value && b.features.length) { b.features.pop(); paintFeatures(); changed(); }
+    });
+    feats.addEventListener('click', (e) => {
+      const r = (e.target as HTMLElement).closest<HTMLElement>('[data-rm]');
+      if (r) { b.features.splice(Number(r.dataset.rm), 1); paintFeatures(); changed(); } else featIn.focus();
+    });
+
+    /* hull colour */
+    function paintHull() { document.querySelectorAll<HTMLButtonElement>('#hull button').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.v || '') === String(b.build.hull ?? '')))); }
+    $('hull').addEventListener('click', (e) => {
+      const x = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!x) return;
+      b.build.hull = x.dataset.v ? Number(x.dataset.v) : undefined;
+      if (b.build.hull === undefined) delete b.build.hull;
+      paintHull();
+      changed();
+    });
+
+    /* tabs */
+    document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((t) => t.addEventListener('click', () => {
+      document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+      document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== t.dataset.tab));
+    }));
+
+    /* preview */
+    const preview = createPreview($('p3d'));
+    let pt = 0;
+    const idx = baseBoats.findIndex((x) => x.slug === b.slug);
+    const paintPreview = () => { clearTimeout(pt); pt = window.setTimeout(() => preview.set(b.build, idx >= 0 ? hullName(baseBoats[idx]) : (b.model || 'TEKNE').toLocaleUpperCase('tr'), b.city), 350); };
+    let snap = '';
+    function paintCard() {
+      const img = hasPhotos ? `/boats/${b.slug}/card.jpg` : snap;
+      $('pcard').innerHTML = `${img ? `<img src="${img}" alt="">` : '<div style="aspect-ratio:16/10;border-radius:9px;background:var(--line-2)"></div>'}
+        <h3>${b.year} ${esc(b.make || 'Marka')} ${esc(b.model || 'Model')}</h3>
+        <div class="m">${typeLabels[b.type]} · ${num(b.length, 1)} m · ${esc(b.city || '—')} · ${esc(dealers.find((d) => d.id === b.dealer)?.name ?? '')}</div>
+        <div class="p">${b.price == null ? 'Fiyat sorunuz' : eur(b.price)} ${b.oldPrice ? `<s class="mute" style="font-weight:500;font-size:13px">${eur(b.oldPrice)}</s>` : ''}</div>`;
+    }
+
+    /* quality score */
+    function paintChecks() {
+      const items: [boolean, string][] = [
+        [!!(b.make && b.model), 'Marka ve model girildi'],
+        [b.price != null, 'Fiyat belirtildi'],
+        [b.description.length >= 120, 'Açıklama en az 120 karakter'],
+        [b.features.length >= 5, 'En az 5 donanım maddesi'],
+        [!!b.city, 'Bağlama limanı girildi'],
+        [hasPhotos || !!snap, 'Fotoğraflar hazır'],
+        [b.engine.hp > 0 && b.length > 0, 'Teknik bilgiler tamam'],
+      ];
+      const ok = items.filter((i) => i[0]).length;
+      const pct = Math.round((ok / items.length) * 100);
+      $('score').textContent = `%${pct}`;
+      $('meter').style.width = `${pct}%`;
+      $('meter').style.background = pct < 60 ? 'var(--warn)' : 'var(--ok)';
+      $('checks').innerHTML = items.map(([o, t]) => `<li class="${o ? 'ok' : ''}">${t}</li>`).join('');
+      $('desc-count').textContent = `${b.description.length} karakter`;
+    }
+
+    function paintHead() {
+      const name = `${b.year} ${b.make || 'Yeni'} ${b.model || 'ilan'}`;
+      $('title').textContent = name;
+      $('crumb').textContent = isNew ? 'Yeni ilan' : `${b.make} ${b.model}`;
+      $('meta').innerHTML = isNew
+        ? 'Taslak olarak kaydedilir. <span class="mute">Statik demoda yeni ilanlar yalnızca panelde görünür.</span>'
+        : `<span class="pill pill--${b.status}">${statusLabels[b.status]}</span> &nbsp;TP-${10241 + Math.max(0, baseBoats.findIndex((x) => x.slug === b.slug))} · ${num(b.views)} görüntüleme · ${num(b.tours)} tur başlatma`;
+      document.querySelectorAll<HTMLElement>('[data-only]').forEach((el) => (el.hidden = el.dataset.only !== b.type));
+      const v = $<HTMLAnchorElement>('view'), t = $<HTMLAnchorElement>('tour');
+      v.hidden = t.hidden = !hasPhotos;
+      v.href = `/tekne/${b.slug}`;
+      t.href = `/tekne/${b.slug}/tur`;
+      const photos = hasPhotos ? [1, 2, 3, 4, 5, 6].map((i) => `<figure><img src="/boats/${b.slug}/${i}.jpg?v=${regenV}" alt="" loading="lazy"><figcaption>${i <= 4 ? 'Dış' : 'İç'} ${i}</figcaption></figure>`).join('') : '';
+      $('photos').innerHTML = photos + `<label class="drop"><input type="file" accept="image/*" multiple hidden id="upload"><span><b>Fotoğraf yükle</b><br>JPG, PNG · en fazla 20 MB</span></label>`;
+      $('upload').addEventListener('change', () => toast('Demo: yüklenen fotoğraf kaydedilmez. Gerçek sistemde depolama alanına gönderilir.'));
+    }
+    let regenV = 0;
+
+    /* dirty tracking */
+    let dirty = false;
+    function changed() {
+      b.build.kind = b.type;
+      b.build.L = b.length;
+      if (b.type !== 'motoryat') delete b.build.decks; else b.build.decks ??= 1;
+      dirty = JSON.stringify(b) !== JSON.stringify(orig ?? {});
+      $('savebar').classList.toggle('on', dirty || isNew);
+      paintHead(); paintCard(); paintChecks(); paintPreview();
+    }
+    form.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.dataset.f) read(el);
+      if (el.dataset.badge) b.badges = [...document.querySelectorAll<HTMLInputElement>('[data-badge]:checked')].map((c) => c.dataset.badge as Badge);
+      if (el.dataset.f === 'oldPrice' && el.value && !b.badges.includes('priceDrop')) { b.badges.push('priceDrop'); fill(); }
+      changed();
+    });
+    addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+
+    function commit() {
+      for (const el of fields) if (!el.checkValidity()) {
+        const pane = el.closest<HTMLElement>('[data-pane]');
+        if (pane) document.querySelector<HTMLButtonElement>(`[data-tab="${pane.dataset.pane}"]`)!.click();
+        el.reportValidity();
+        return;
+      }
+      b.updated = new Date().toISOString();
+      const i = s.boats.findIndex((x) => x.slug === b.slug);
+      const priceMsg = orig && orig.price !== b.price ? ` (fiyat ${eur(orig.price)} → ${eur(b.price)})` : '';
+      const statusMsg = orig && orig.status !== b.status ? ` (durum: ${statusLabels[b.status]})` : '';
+      if (i >= 0) s.boats[i] = structuredClone(b); else s.boats.unshift(structuredClone(b));
+      if (isNew && prefill) { const sub = s.subs.find((x) => x.id === prefill); if (sub) { sub.status = 'onaylandi'; sub.boat = b.slug; } }
+      save(s);
+      log(`${b.make} ${b.model} ilanını ${i >= 0 ? 'güncelledi' : 'oluşturdu'}${priceMsg}${statusMsg}`, `/yonetim/ilan?id=${b.slug}`);
+      orig = structuredClone(b);
+      dirty = false;
+      toast(hasPhotos ? 'Kaydedildi · sitedeki fiyat ve durum güncellendi' : 'Kaydedildi');
+      if (isNew) { history.replaceState(null, '', `?id=${b.slug}`); location.reload(); return; }
+      changed();
+    }
+    $('save').addEventListener('click', commit);
+    $('save-top').addEventListener('click', commit);
+    form.addEventListener('submit', (e) => { e.preventDefault(); commit(); });
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); commit(); } });
+    $('discard').addEventListener('click', () => {
+      if (isNew) { location.href = '/yonetim/ilanlar'; return; }
+      b = structuredClone(orig!);
+      fill();
+      changed();
+    });
+    $('del').addEventListener('click', () => {
+      if (!confirm(`“${b.make} ${b.model}” ilanı silinsin mi? Bu işlem geri alınamaz; satılan tekneler için “Arşiv” durumunu tercih edin.`)) return;
+      s.boats = s.boats.filter((x) => x.slug !== b.slug);
+      save(s);
+      log(`${b.make} ${b.model} ilanını sildi`);
+      dirty = false;
+      location.href = '/yonetim/ilanlar';
+    });
+
+    /* photos from the model: real render in dev, queued job in production */
+    $('regen').addEventListener('click', async () => {
+      const btn = $<HTMLButtonElement>('regen');
+      if (!import.meta.env.DEV || !hasPhotos) {
+        snap = preview.snapshot();
+        paintCard(); paintChecks();
+        toast('Önizleme karesi kapak olarak alındı. Tam çözünürlüklü çekim sunucuda kuyruğa alınır.');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Üretiliyor…';
+      const { renderBoats } = await import('../../scripts/render');
+      await renderBoats([b], () => {});
+      regenV = Date.now();
+      btn.disabled = false;
+      btn.textContent = 'Fotoğrafları modelden üret';
+      paintHead(); paintCard();
+      toast('6 fotoğraf ve kart görseli yeniden üretildi');
+    });
+
+    fill();
+    changed();
+    paintPreview();
+    if (!hasPhotos) setTimeout(() => { snap = preview.snapshot(); paintCard(); paintChecks(); }, 1500);
+  </script>
+</Admin>

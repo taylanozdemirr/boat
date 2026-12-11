@@ -1,0 +1,207 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Icon from '../../components/admin/Icon.astro';
+import { typeLabels, dealers } from '../../data/boats';
+---
+
+<Admin title="İlanlar" active="ilanlar">
+  <div class="page-h">
+    <div>
+      <h1>İlanlar</h1>
+      <p id="sum"></p>
+    </div>
+    <div class="acts">
+      <button class="btn btn--ghost" type="button" id="export"><Icon name="download" />CSV indir</button>
+      <a class="btn" href="/yonetim/ilan?yeni=1"><Icon name="plus" />Yeni ilan</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <div class="seg" id="status" role="group" aria-label="Duruma göre">
+        <button type="button" data-v="" aria-pressed="true">Tümü <i></i></button>
+        <button type="button" data-v="yayinda" aria-pressed="false">Yayında <i></i></button>
+        <button type="button" data-v="taslak" aria-pressed="false">Taslak <i></i></button>
+        <button type="button" data-v="satildi" aria-pressed="false">Satıldı <i></i></button>
+        <button type="button" data-v="arsiv" aria-pressed="false">Arşiv <i></i></button>
+      </div>
+      <span class="grow"></span>
+      <input class="inp inp--search" id="q" type="search" placeholder="Marka, model, şehir…" aria-label="İlanlarda ara" />
+      <select class="sel" id="type" aria-label="Tür"><option value="">Tüm türler</option>{Object.entries(typeLabels).map(([k, v]) => <option value={k}>{v}</option>)}</select>
+      <select class="sel" id="dealer" aria-label="Bayi"><option value="">Tüm bayiler</option>{dealers.map((d) => <option value={d.id}>{d.name}</option>)}</select>
+    </div>
+    <div class="bulk" id="bulk" hidden>
+      <strong id="bulk-n"></strong>
+      <button class="btn btn--sm btn--ghost" type="button" data-bulk="yayinda">Yayına al</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-bulk="taslak">Taslağa çek</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-bulk="satildi">Satıldı</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-bulk="arsiv">Arşivle</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-bulk="featured">Öne çıkar</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="bulk-clear" style="margin-left:auto">Seçimi kaldır</button>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl" id="tbl">
+        <thead>
+          <tr>
+            <th style="width:36px"><input type="checkbox" id="all" aria-label="Tümünü seç" /></th>
+            <th><button type="button" data-sort="name">İlan</button></th>
+            <th>Durum</th>
+            <th><button type="button" data-sort="dealer">Bayi</button></th>
+            <th class="r"><button type="button" data-sort="price">Fiyat</button></th>
+            <th class="r"><button type="button" data-sort="views">Görüntüleme</button></th>
+            <th class="r"><button type="button" data-sort="tourRate">Tur oranı</button></th>
+            <th class="r"><button type="button" data-sort="leads">Talep</button></th>
+            <th class="r"><button type="button" data-sort="updated">Güncelleme</button></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty" hidden><strong>Sonuç yok</strong>Filtreleri değiştirin ya da yeni bir ilan ekleyin.</div>
+  </div>
+
+  <script>
+    import { load, save, log, statusLabels, eur, num, ago, esc, type ABoat, type Status } from '../../scripts/admin/store';
+    import { toast } from '../../scripts/admin/shell';
+    import { icon } from '../../scripts/admin/icons';
+    import { typeLabels, dealers } from '../../data/boats';
+
+    const s = load();
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const params = new URLSearchParams(location.search);
+    let status = params.get('durum') ?? '';
+    let sort = { k: 'updated', dir: -1 };
+    const picked = new Set<string>();
+    const leadsFor = (slug: string) => s.leads.filter((l) => l.boat === slug).length;
+    const dname = (id: string) => dealers.find((d) => d.id === id)?.name ?? id;
+    const key = (b: ABoat): string | number => {
+      switch (sort.k) {
+        case 'name': return `${b.make} ${b.model}`;
+        case 'dealer': return dname(b.dealer);
+        case 'price': return b.price ?? 0;
+        case 'views': return b.views;
+        case 'tourRate': return b.views ? b.tours / b.views : 0;
+        case 'leads': return leadsFor(b.slug);
+        default: return b.updated;
+      }
+    };
+
+    function rows() {
+      const t = ($<HTMLInputElement>('q').value || '').toLocaleLowerCase('tr');
+      const ty = $<HTMLSelectElement>('type').value;
+      const de = $<HTMLSelectElement>('dealer').value;
+      return s.boats
+        .filter((b) => (!status || b.status === status) && (!ty || b.type === ty) && (!de || b.dealer === de) && (!t || `${b.make} ${b.model} ${b.city} ${b.category}`.toLocaleLowerCase('tr').includes(t)))
+        .sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+    }
+
+    function render() {
+      const list = rows();
+      document.querySelectorAll<HTMLButtonElement>('#status button').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.v === status));
+        b.querySelector('i')!.textContent = String(b.dataset.v ? s.boats.filter((x) => x.status === b.dataset.v).length : s.boats.length);
+      });
+      document.querySelectorAll<HTMLElement>('#tbl th').forEach((th) => {
+        const k = th.querySelector<HTMLElement>('[data-sort]')?.dataset.sort;
+        if (k === sort.k) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+      });
+      const live = s.boats.filter((b) => b.status === 'yayinda');
+      $('sum').textContent = `${s.boats.length} ilan · ${live.length} yayında · portföy ${eur(live.reduce((a, b) => a + (b.price ?? 0), 0))}`;
+      $('empty').hidden = list.length > 0;
+      document.querySelector('#tbl tbody')!.innerHTML = list.map((b) => {
+        const rate = b.views ? Math.round((b.tours / b.views) * 100) : 0;
+        const img = b.slug.startsWith('yeni-') ? '' : `/boats/${b.slug}/card.jpg`;
+        return `<tr class="${picked.has(b.slug) ? 'sel' : ''}" data-slug="${b.slug}">
+          <td><input type="checkbox" data-pick="${b.slug}" ${picked.has(b.slug) ? 'checked' : ''} aria-label="Seç"></td>
+          <td><a class="cell-boat" href="/yonetim/ilan?id=${b.slug}">${img ? `<img class="thumb" src="${img}" alt="" loading="lazy">` : `<span class="thumb"></span>`}<span><span class="t">${b.year} ${esc(b.make)} ${esc(b.model)}</span><span class="s">${typeLabels[b.type]} · ${num(b.length, 1)} m · ${esc(b.city)}${b.badges.includes('featured') ? ' · <b style="color:var(--brass)">Öne çıkan</b>' : ''}</span></span></a></td>
+          <td><span class="pill pill--${b.status}">${statusLabels[b.status]}</span></td>
+          <td>${esc(dname(b.dealer))}</td>
+          <td class="r num">${eur(b.price)}${b.oldPrice ? `<br><s class="s">${eur(b.oldPrice)}</s>` : ''}</td>
+          <td class="r num">${num(b.views)}</td>
+          <td class="r num">%${rate}</td>
+          <td class="r num">${leadsFor(b.slug)}</td>
+          <td class="r s">${ago(b.updated + (b.updated.length === 10 ? 'T09:00:00' : ''))}</td>
+          <td><div class="row-acts">
+            <a class="iconbtn" style="width:30px;height:30px" href="/tekne/${b.slug}" target="_blank" rel="noopener" title="Sitede gör" aria-label="Sitede gör">${icon('eye')}</a>
+            <a class="iconbtn" style="width:30px;height:30px" href="/yonetim/ilan?id=${b.slug}" title="Düzenle" aria-label="Düzenle">${icon('edit')}</a>
+            <button class="iconbtn" style="width:30px;height:30px" type="button" data-dup="${b.slug}" title="Kopyala" aria-label="Kopyala">${icon('copy')}</button>
+          </div></td></tr>`;
+      }).join('');
+      $('bulk').hidden = picked.size === 0;
+      $('bulk-n').textContent = `${picked.size} ilan seçildi`;
+      const all = $<HTMLInputElement>('all');
+      all.checked = list.length > 0 && list.every((b) => picked.has(b.slug));
+      all.indeterminate = !all.checked && list.some((b) => picked.has(b.slug));
+    }
+
+    document.getElementById('status')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!b) return;
+      status = b.dataset.v!;
+      history.replaceState(null, '', status ? `?durum=${status}` : location.pathname);
+      render();
+    });
+    ['q', 'type', 'dealer'].forEach((id) => $(id).addEventListener('input', render));
+    document.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+      sort = sort.k === b.dataset.sort ? { k: sort.k, dir: -sort.dir } : { k: b.dataset.sort!, dir: b.dataset.sort === 'name' || b.dataset.sort === 'dealer' ? 1 : -1 };
+      render();
+    }));
+    document.querySelector('#tbl tbody')!.addEventListener('change', (e) => {
+      const c = e.target as HTMLInputElement;
+      if (!c.dataset.pick) return;
+      c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick);
+      render();
+    });
+    $('all').addEventListener('change', (e) => {
+      const on = (e.target as HTMLInputElement).checked;
+      rows().forEach((b) => (on ? picked.add(b.slug) : picked.delete(b.slug)));
+      render();
+    });
+    $('bulk-clear').addEventListener('click', () => { picked.clear(); render(); });
+    document.querySelectorAll<HTMLButtonElement>('[data-bulk]').forEach((btn) => btn.addEventListener('click', () => {
+      const v = btn.dataset.bulk!;
+      const before = s.boats.map((b) => ({ slug: b.slug, status: b.status, badges: [...b.badges] }));
+      const now = new Date().toISOString();
+      s.boats.forEach((b) => {
+        if (!picked.has(b.slug)) return;
+        if (v === 'featured') { if (!b.badges.includes('featured')) b.badges.unshift('featured'); }
+        else b.status = v as Status;
+        b.updated = now;
+      });
+      const n = picked.size;
+      save(s);
+      log(v === 'featured' ? `${n} ilanı öne çıkardı` : `${n} ilanın durumunu “${statusLabels[v as Status]}” yaptı`, '/yonetim/ilanlar');
+      picked.clear();
+      render();
+      toast(`${n} ilan güncellendi`, () => {
+        before.forEach((o) => { const b = s.boats.find((x) => x.slug === o.slug)!; b.status = o.status; b.badges = o.badges; });
+        save(s);
+        render();
+      });
+    }));
+    document.querySelector('#tbl tbody')!.addEventListener('click', (e) => {
+      const d = (e.target as HTMLElement).closest<HTMLElement>('[data-dup]');
+      if (!d) return;
+      const src = s.boats.find((b) => b.slug === d.dataset.dup)!;
+      const copy: ABoat = { ...structuredClone(src), slug: `yeni-${Date.now().toString(36)}`, model: `${src.model} (kopya)`, status: 'taslak', views: 0, tours: 0, tourDone: 0, updated: new Date().toISOString(), listed: new Date().toISOString().slice(0, 10) };
+      s.boats.unshift(copy);
+      save(s);
+      log(`${src.make} ${src.model} ilanını kopyaladı`, `/yonetim/ilan?id=${copy.slug}`);
+      location.href = `/yonetim/ilan?id=${copy.slug}`;
+    });
+    $('export').addEventListener('click', () => {
+      const head = ['ilan', 'durum', 'tur', 'yil', 'boy_m', 'fiyat_eur', 'bayi', 'sehir', 'goruntuleme', 'tur_baslatma', 'talep'];
+      const lines = rows().map((b) => [`${b.make} ${b.model}`, statusLabels[b.status], typeLabels[b.type], b.year, b.length, b.price ?? '', dname(b.dealer), b.city, b.views, b.tours, leadsFor(b.slug)]);
+      const csv = [head, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `ilanlar-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('CSV hazırlandı');
+    });
+    $<HTMLSelectElement>('dealer').value = params.get('bayi') ?? '';
+    render();
+  </script>
+</Admin>

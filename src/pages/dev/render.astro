@@ -1,0 +1,45 @@
+---
+/* Dev-only page: renders every listing's photos into public/boats/. Run with `npm run dev`. */
+import { boats } from '../../data/boats';
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Render · dev</title>
+    <style>
+      body { font: 14px/1.5 ui-monospace, Consolas, monospace; background: #0b141b; color: #e9dcc6; padding: 24px; }
+      button { font: inherit; padding: 8px 16px; margin-right: 8px; }
+      img { width: 400px; display: block; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>İlan fotoğrafı üretici</h1>
+    <p>Yalnızca geliştirme sunucusunda çalışır. {boats.length} tekne.</p>
+    <button id="all">Hepsini üret</button>
+    <select id="one">{boats.map((b) => <option value={b.slug}>{b.slug}</option>)}</select>
+    <button id="single">Seçileni üret</button>
+    <img id="preview" alt="" />
+    <pre id="log"></pre>
+    <script>
+      import { boats } from '../../data/boats';
+      import { renderBoats } from '../../scripts/render';
+      const log = (s: string) => (document.getElementById('log')!.textContent += s + '\n');
+      const prev = document.getElementById('preview') as HTMLImageElement;
+      const run = async (list: typeof boats) => {
+        try {
+          await renderBoats(list, log, prev);
+          log('BITTI');
+        } catch (e) {
+          log('HATA ' + e);
+        }
+      };
+      (window as any).__renderAll = () => run(boats);
+      (window as any).__renderOne = (slug: string) => run(boats.filter((b) => b.slug === slug));
+      document.getElementById('all')!.onclick = () => run(boats);
+      document.getElementById('single')!.onclick = () => run(boats.filter((b) => b.slug === (document.getElementById('one') as HTMLSelectElement).value));
+    </script>
+  </body>
+</html>

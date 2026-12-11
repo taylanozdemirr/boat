@@ -1,0 +1,83 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Onay kuyruğu" active="onay">
+  <div class="page-h">
+    <div>
+      <h1>Onay kuyruğu</h1>
+      <p>“İlan ver” formundan gelen başvurular. Onaylanan başvuru taslak ilana dönüşür; 3B çekim planlanır.</p>
+    </div>
+    <div class="acts">
+      <div class="seg" id="tabs" role="group" aria-label="Duruma göre">
+        <button type="button" data-v="bekliyor" aria-pressed="true">Bekleyen <i></i></button>
+        <button type="button" data-v="onaylandi" aria-pressed="false">Onaylanan <i></i></button>
+        <button type="button" data-v="reddedildi" aria-pressed="false">Reddedilen <i></i></button>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="list"></div>
+
+  <script>
+    import { load, save, log, eur, num, ago, esc, type Sub } from '../../scripts/admin/store';
+    import { toast, paintCounts } from '../../scripts/admin/shell';
+    import { typeLabels, type BoatType } from '../../data/boats';
+
+    const s = load();
+    let tab: Sub['status'] = 'bekliyor';
+    const list = document.getElementById('list')!;
+
+    function render() {
+      document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.v === tab));
+        b.querySelector('i')!.textContent = String(s.subs.filter((x) => x.status === b.dataset.v).length);
+      });
+      const items = s.subs.filter((x) => x.status === tab);
+      list.innerHTML = items.length ? items.map((x) => `
+        <article class="qcard">
+          <div>
+            <h3>${esc(x.make)} <span class="pill pill--${x.status}">${{ bekliyor: 'Bekliyor', onaylandi: 'Onaylandı', reddedildi: 'Reddedildi' }[x.status]}</span></h3>
+            <div class="specs">
+              <span>${typeLabels[x.type as BoatType] ?? esc(x.type)}</span>
+              ${x.year ? `<span>Yıl <b>${x.year}</b></span>` : ''}
+              ${x.length ? `<span>Boy <b>${num(x.length, 1)} m</b></span>` : ''}
+              ${x.price ? `<span>Beklenti <b>${eur(x.price)}</b></span>` : ''}
+              ${x.city ? `<span>${esc(x.city)}</span>` : ''}
+            </div>
+            ${x.msg ? `<blockquote>${esc(x.msg)}</blockquote>` : ''}
+            <p class="mute" style="font-size:12.5px;margin:10px 0 0">${esc(x.name)}${x.phone ? ` · ${esc(x.phone)}` : ''} · ${x.id} · ${ago(x.at)}</p>
+          </div>
+          <div class="acts">
+            ${x.status === 'bekliyor' ? `
+              <a class="btn btn--sm" href="/yonetim/ilan?yeni=1&basvuru=${x.id}">Onayla ve ilanı hazırla</a>
+              <button class="btn btn--sm btn--ghost" type="button" data-call="${x.id}">Ara: çekim planla</button>
+              <button class="btn btn--sm btn--danger" type="button" data-reject="${x.id}">Reddet</button>`
+            : x.boat ? `<a class="btn btn--sm btn--ghost" href="/yonetim/ilan?id=${x.boat}">İlana git</a>`
+            : `<button class="btn btn--sm btn--ghost" type="button" data-reopen="${x.id}">Kuyruğa geri al</button>`}
+          </div>
+        </article>`).join('') : '<div class="empty"><strong>Kuyruk boş</strong>Yeni başvurular burada görünecek.</div>';
+    }
+
+    document.getElementById('tabs')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (b) { tab = b.dataset.v as Sub['status']; render(); }
+    });
+    list.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const rej = t.closest<HTMLElement>('[data-reject]')?.dataset.reject;
+      const re = t.closest<HTMLElement>('[data-reopen]')?.dataset.reopen;
+      const call = t.closest<HTMLElement>('[data-call]')?.dataset.call;
+      const x = s.subs.find((v) => v.id === (rej ?? re ?? call));
+      if (!x) return;
+      if (call) { toast(`${x.name} için 3B çekim görevi oluşturuldu`); log(`${x.make} için 3B çekim planladı`, '/yonetim/onay'); return; }
+      const prev = x.status;
+      x.status = rej ? 'reddedildi' : 'bekliyor';
+      save(s);
+      log(`${x.make} başvurusunu ${rej ? 'reddetti' : 'kuyruğa geri aldı'}`, '/yonetim/onay');
+      paintCounts();
+      render();
+      toast(rej ? 'Başvuru reddedildi' : 'Kuyruğa geri alındı', () => { x.status = prev; save(s); paintCounts(); render(); });
+    });
+    render();
+  </script>
+</Admin>

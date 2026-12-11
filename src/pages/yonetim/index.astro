@@ -1,0 +1,138 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Icon from '../../components/admin/Icon.astro';
+---
+
+<Admin title="Gösterge paneli" active="panel">
+  <div class="page-h">
+    <div>
+      <h1 id="hello">Günaydın</h1>
+      <p id="today"></p>
+    </div>
+    <div class="acts">
+      <a class="btn btn--ghost" href="/yonetim/talepler"><Icon name="inbox" />Talepleri aç</a>
+      <a class="btn" href="/yonetim/ilan?yeni=1"><Icon name="plus" />Yeni ilan</a>
+    </div>
+  </div>
+
+  <section class="g g-4" id="kpis" aria-label="Özet göstergeler"></section>
+
+  <section class="g g-main mt">
+    <div class="card">
+      <div class="card__h"><h2>İlan görüntüleme</h2><span class="sub">son 30 gün · günlük</span><span class="r"><span class="demo-tag">Örnek veri</span></span></div>
+      <div class="card__b"><div class="chart" id="traffic"></div></div>
+    </div>
+    <div class="card">
+      <div class="card__h"><h2>Satış hunisi</h2><span class="sub">tüm yayındaki ilanlar</span></div>
+      <div class="card__b"><div class="funnel" id="funnel"></div></div>
+    </div>
+  </section>
+
+  <section class="g g-main mt">
+    <div class="card">
+      <div class="card__h"><h2>Yanıt bekleyen talepler</h2><span class="sub" id="sla"></span><span class="r"><a class="btn btn--sm btn--ghost" href="/yonetim/talepler">Tümü</a></span></div>
+      <div class="card__b" style="padding:8px 0 4px">
+        <div class="tbl-wrap"><table class="tbl" id="waiting"><thead><tr><th>Talep</th><th>Tekne</th><th>Kaynak</th><th class="r">Bekleme</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__h"><h2>En çok ilgi görenler</h2><span class="sub">görüntüleme · tur oranı</span></div>
+      <div class="card__b"><ol class="rank" id="top"></ol></div>
+    </div>
+  </section>
+
+  <section class="g g-3 mt">
+    <div class="card">
+      <div class="card__h"><h2>Portföy dağılımı</h2><span class="sub">yayındaki ilan sayısı</span></div>
+      <div class="card__b" id="bytype"></div>
+    </div>
+    <div class="card">
+      <div class="card__h"><h2>Onay bekleyen ilanlar</h2><span class="r"><a class="btn btn--sm btn--ghost" href="/yonetim/onay">Kuyruk</a></span></div>
+      <div class="card__b"><ul class="feed" id="queue"></ul></div>
+    </div>
+    <div class="card">
+      <div class="card__h"><h2>Son hareketler</h2></div>
+      <div class="card__b"><ul class="feed" id="activity"></ul></div>
+    </div>
+  </section>
+
+  <script>
+    import { load, me, num, eurShort, ago, esc, boatName, sourceLabels, type Stage } from '../../scripts/admin/store';
+    import { lineChart, sparkline } from '../../scripts/admin/charts';
+    import { typeLabels, type BoatType } from '../../data/boats';
+
+    const s = load();
+    const DAY = 864e5;
+    const now = Date.now();
+    const h = new Date().getHours();
+    document.getElementById('hello')!.textContent = `${h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar'}, ${me()?.name.split(' ')[0] ?? ''}`;
+    const live = s.boats.filter((b) => b.status === 'yayinda');
+    const newLeads = s.leads.filter((l) => l.stage === 'yeni');
+    document.getElementById('today')!.textContent = `${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${newLeads.length} yeni talep, ${s.subs.filter((x) => x.status === 'bekliyor').length} onay bekleyen ilan`;
+
+    /* KPIs */
+    const inRange = (a: number, b: number) => s.leads.filter((l) => { const t = now - Date.parse(l.at); return t >= a * DAY && t < b * DAY; }).length;
+    const l7 = inRange(0, 7), p7 = inRange(7, 14);
+    const tr = s.traffic;
+    const tours = tr.slice(15).reduce((a, d) => a + d.tours, 0), toursPrev = tr.slice(0, 15).reduce((a, d) => a + d.tours, 0);
+    const won = s.leads.filter((l) => l.stage === 'kazanildi').length, lost = s.leads.filter((l) => l.stage === 'kaybedildi').length;
+    const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
+    const delta = (d: number, label: string) => `<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} %${Math.abs(d)}</span> ${label}`;
+    const leadDays = Array.from({ length: 14 }, (_, i) => inRange(13 - i, 14 - i));
+    const kpis = [
+      { l: 'Yayındaki ilan', v: num(live.length), d: `Portföy değeri <b>${eurShort(live.reduce((a, b) => a + (b.price ?? 0), 0))}</b>`, sp: '' },
+      { l: 'Yeni talep · 7 gün', v: num(l7), d: delta(pct(l7, p7), 'önceki 7 güne göre'), sp: sparkline(leadDays) },
+      { l: '3B tur başlatma · 15 gün', v: num(tours), d: delta(pct(tours, toursPrev), 'önceki 15 güne göre'), sp: sparkline(tr.map((d) => d.tours)) },
+      { l: 'Kazanma oranı', v: `%${won + lost ? Math.round((won / (won + lost)) * 100) : 0}`, d: `${won} kazanıldı · ${lost} kaybedildi`, sp: '' },
+    ];
+    document.getElementById('kpis')!.innerHTML = kpis.map((k) => `<div class="card kpi"><div class="kpi__l">${k.l}</div><div class="kpi__v num">${k.v}</div><div class="kpi__d">${k.d}</div>${k.sp}</div>`).join('');
+
+    /* traffic */
+    const draw = () => lineChart(document.getElementById('traffic')!, tr.map((d) => ({ label: new Date(d.d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }), v: d.views })), { unit: 'görüntüleme', height: 250 });
+    draw();
+    let rt = 0;
+    addEventListener('resize', () => { clearTimeout(rt); rt = window.setTimeout(draw, 150); });
+
+    /* funnel */
+    const views = live.reduce((a, b) => a + b.views, 0);
+    const t1 = live.reduce((a, b) => a + b.tours, 0);
+    const t2 = live.reduce((a, b) => a + b.tourDone, 0);
+    const reached = (st: Stage[]) => s.leads.filter((l) => st.includes(l.stage)).length;
+    const steps = [
+      ['İlan görüntüleme', views],
+      ['3B turu başlatan', t1],
+      ['Turu tamamlayan', t2],
+      ['Talep bırakan', s.leads.length],
+      ['Gösterime gelen', reached(['gosterim', 'teklif', 'kazanildi'])],
+      ['Satın alan', won],
+    ] as const;
+    document.getElementById('funnel')!.innerHTML = steps.map(([l, v], i) => {
+      const w = Math.max(1.5, Math.pow(v / views, 0.32) * 100);
+      const conv = i ? `%${((v / steps[i - 1][1]) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : '';
+      return `<div class="funnel__row"><span>${l}</span><div class="funnel__bar"><i style="width:${w}%">${num(v)}</i></div><span class="r">${conv ? `<b>${conv}</b>önceki adımdan` : ''}</span></div>`;
+    }).join('') + '<p class="mute" style="font-size:11.5px;margin:4px 0 0">Çubuk boyları okunabilirlik için sıkıştırılmış ölçektedir; sayılar gerçek değerdir.</p>';
+
+    /* waiting leads */
+    const sla = s.settings.leadSla;
+    document.getElementById('sla')!.textContent = `hedef ilk yanıt: ${sla} saat`;
+    const wb = document.querySelector('#waiting tbody')!;
+    wb.innerHTML = newLeads.slice(0, 6).map((l) => {
+      const hrs = (now - Date.parse(l.at)) / 36e5;
+      return `<tr><td><span class="t">${esc(l.name)}</span><span class="s">${l.id}</span></td><td>${esc(boatName(s, l.boat))}</td><td><span class="tag">${sourceLabels[l.source]}</span></td><td class="r ${hrs > sla ? 'late' : ''}">${ago(l.at).replace(' önce', '')}</td><td class="r"><a class="btn btn--sm btn--ghost" href="/yonetim/talepler?id=${l.id}">Aç</a></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="empty"><strong>Harika</strong>Yanıt bekleyen talep yok.</td></tr>';
+
+    /* top boats */
+    document.getElementById('top')!.innerHTML = [...live].sort((a, b) => b.views - a.views).slice(0, 6).map((b) => `<li><img src="/boats/${b.slug}/card.jpg" alt="" loading="lazy"><a href="/yonetim/ilan?id=${b.slug}"><span class="t">${esc(b.make)} ${esc(b.model)}</span><span class="s">${eurShort(b.price ?? 0)}</span></a><span class="num" style="text-align:right">${num(b.views)}<br><span class="s">%${Math.round((b.tours / b.views) * 100)} tur</span></span></li>`).join('');
+
+    /* by type */
+    const types = Object.keys(typeLabels) as BoatType[];
+    const counts = types.map((t) => live.filter((b) => b.type === t).length);
+    const cmax = Math.max(...counts);
+    document.getElementById('bytype')!.innerHTML = types.map((t, i) => `<div class="hbar"><span>${typeLabels[t]}</span><div class="hbar__t"><i style="width:${(counts[i] / cmax) * 100}%"></i></div><b class="num">${counts[i]}</b></div>`).join('');
+
+    /* queue + activity */
+    const q = s.subs.filter((x) => x.status === 'bekliyor');
+    document.getElementById('queue')!.innerHTML = q.map((x) => `<li><span><a href="/yonetim/onay"><b>${esc(x.make)}</b></a><br><span class="mute" style="font-size:12px">${esc(x.name)} · ${esc(x.city ?? '')}</span></span><span class="when">${ago(x.at)}</span></li>`).join('') || '<li class="mute">Kuyruk boş.</li>';
+    document.getElementById('activity')!.innerHTML = s.log.slice(0, 5).map((l) => `<li><span class="avatar avatar--sm">${esc(l.who.split(' ').map((p) => p[0]).join('').slice(0, 2))}</span><span>${l.href ? `<a href="${l.href}">${esc(l.text)}</a>` : esc(l.text)}</span><span class="when">${ago(l.at)}</span></li>`).join('');
+  </script>
+</Admin>

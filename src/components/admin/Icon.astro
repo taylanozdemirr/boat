@@ -1,0 +1,7 @@
+---
+import { ICONS } from '../../scripts/admin/icons';
+type Props = { name: string };
+const d = ICONS[Astro.props.name] ?? '';
+---
+
+<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" set:html={d} />

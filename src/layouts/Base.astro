@@ -1,0 +1,101 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/cormorant-garamond/300.css';
+import '@fontsource/cormorant-garamond/300-italic.css';
+import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import '../styles/site.css';
+import { boats, dealers, typeLabels } from '../data/boats';
+
+type Props = { title: string; description?: string; nav?: string };
+const { title, description = 'Türkiye’nin 3B drone turlu tekne satış platformu. Motoryat, yelkenli, katamaran, gulet ve sürat teknesi ilanları.', nav } = Astro.props;
+const links: [string, string, string][] = [
+  ['motor', 'Motorlu', '/tekneler?tur=motoryat'],
+  ['yelken', 'Yelkenli', '/tekneler?tur=yelkenli'],
+  ['kat', 'Katamaran', '/tekneler?tur=katamaran'],
+  ['gulet', 'Gulet', '/tekneler?tur=gulet'],
+  ['surat', 'Sürat & günlük', '/tekneler?tur=surat'],
+  ['all', 'Tüm ilanlar', '/tekneler'],
+  ['bayi', 'Bayiler', '/bayiler'],
+];
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="Teknepazarı ana sayfa">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b1d2a" /><path d="M5 19h22l-3.5 5H9z" fill="#c7a46c" /><path d="M10 18l3-7h7l3.5 7z" fill="#ede3d1" /></svg>
+          TEKNE<em>pazarı</em>
+        </a>
+        <nav class="site-nav" aria-label="Ana menü">
+          {links.map(([id, label, href]) => <a href={href} aria-current={nav === id ? 'page' : undefined}>{label}</a>)}
+        </nav>
+        <div class="head-tools">
+          <label class="sr" for="cur">Para birimi</label>
+          <select id="cur" class="cur">
+            <option value="EUR">€ EUR</option>
+            <option value="USD">$ USD</option>
+            <option value="TRY">₺ TRY</option>
+          </select>
+          <a class="fav-link" href="/favoriler" aria-label="Favoriler">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 4.5 6.9 4.5c2.2 0 3.6 1.3 5.1 3 1.5-1.7 2.9-3 5.1-3 3.9 0 6 4.1 4.5 7.4C19.5 16.4 12 21 12 21z" /></svg>
+            <b data-fav-count></b>
+          </a>
+          <a class="btn btn--sm" href="/ilan-ver">İlan ver</a>
+        </div>
+      </div>
+    </header>
+
+    <slot />
+
+    <footer class="site-foot">
+      <div class="wrap">
+        <div class="cols">
+          <div>
+            <div class="brand">TEKNE<em>pazarı</em></div>
+            <p>{boats.length} ilan, {dealers.length} yetkili bayi. Her ilan gerçek zamanlı 3B model ve drone turu ile.</p>
+          </div>
+          <div>
+            <h4>Tekne türleri</h4>
+            <ul>{Object.entries(typeLabels).map(([k, v]) => <li><a href={`/tekneler?tur=${k}`}>{v}</a></li>)}</ul>
+          </div>
+          <div>
+            <h4>Platform</h4>
+            <ul>
+              <li><a href="/tekneler">Tüm ilanlar</a></li>
+              <li><a href="/tekneler?durum=yeni">Sıfır tekneler</a></li>
+              <li><a href="/tekneler?rozet=priceDrop">Fiyatı düşenler</a></li>
+              <li><a href="/favoriler">Favorilerim</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>Kurumsal</h4>
+            <ul>
+              <li><a href="/bayiler">Bayiler</a></li>
+              <li><a href="/ilan-ver">İlan ver</a></li>
+              <li><a href="/tekne/novamar-meltem-42/tur">Drone turu demosu</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="legal">
+          <span>© 2026 Teknepazarı · Demo platform</span>
+          <span>Tüm marka, bayi ve ilanlar kurgusaldır. Görseller 3B motorumuzla üretilmiştir.</span>
+        </div>
+      </div>
+    </footer>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <script>
+      import '../scripts/site';
+    </script>
+  </body>
+</html>

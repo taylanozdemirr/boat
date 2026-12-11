@@ -1,0 +1,56 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Bayiler" active="bayiler">
+  <div class="page-h">
+    <div>
+      <h1>Bayiler</h1>
+      <p>Platformda ilan veren bayilerin portföyü ve satış performansı.</p>
+    </div>
+  </div>
+  <section class="g g-4" id="kpis"></section>
+  <div class="card mt">
+    <div class="tbl-wrap">
+      <table class="tbl" id="tbl">
+        <thead><tr><th>Bayi</th><th class="r">Yayında</th><th class="r">Portföy değeri</th><th class="r">Görüntüleme</th><th class="r">Açık talep</th><th class="r">Kazanılan</th><th class="r">Ort. ilk yanıt</th><th class="r">Komisyon (tahmini)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <p class="mute" style="font-size:12px;margin-top:10px">Ortalama ilk yanıt süresi örnek veridir. Komisyon, ayarlardaki oran ile kazanılan tekliflerden hesaplanır.</p>
+
+  <script>
+    import { load, eur, eurShort, num, esc } from '../../scripts/admin/store';
+
+    const s = load();
+    const rows = s.dealers.map((d, i) => {
+      const bs = s.boats.filter((b) => b.dealer === d.id);
+      const live = bs.filter((b) => b.status === 'yayinda');
+      const slugs = new Set(bs.map((b) => b.slug));
+      const leads = s.leads.filter((l) => slugs.has(l.boat));
+      const won = leads.filter((l) => l.stage === 'kazanildi');
+      const value = live.reduce((a, b) => a + (b.price ?? 0), 0);
+      const wonValue = won.reduce((a, l) => a + (l.offer ?? 0), 0);
+      return {
+        d, live: live.length, value, views: bs.reduce((a, b) => a + b.views, 0),
+        open: leads.filter((l) => !['kazanildi', 'kaybedildi'].includes(l.stage)).length,
+        won: won.length, reply: [1.6, 3.4, 2.1, 5.2, 2.8][i % 5], fee: (wonValue * s.settings.commission) / 100,
+      };
+    });
+    const tot = (k: 'live' | 'value' | 'open' | 'fee') => rows.reduce((a, r) => a + r[k], 0);
+    document.getElementById('kpis')!.innerHTML = [
+      ['Aktif bayi', num(s.dealers.length)],
+      ['Yayındaki ilan', num(tot('live'))],
+      ['Toplam portföy', eurShort(tot('value'))],
+      ['Tahmini komisyon', eurShort(tot('fee'))],
+    ].map(([l, v]) => `<div class="card kpi"><div class="kpi__l">${l}</div><div class="kpi__v num">${v}</div></div>`).join('');
+    document.querySelector('#tbl tbody')!.innerHTML = rows.sort((a, b) => b.value - a.value).map((r) => `<tr>
+      <td><span class="t">${esc(r.d.name)}</span><span class="s">${esc(r.d.city)} · ${r.d.since}’ten beri · ${esc(r.d.phone)}</span></td>
+      <td class="r num">${r.live}</td><td class="r num">${eur(r.value)}</td><td class="r num">${num(r.views)}</td>
+      <td class="r num">${r.open}</td><td class="r num">${r.won}</td>
+      <td class="r num ${r.reply > s.settings.leadSla ? 'late' : ''}">${num(r.reply, 1)} sa</td>
+      <td class="r num">${eur(r.fee)}</td>
+      <td class="r"><a class="btn btn--sm btn--ghost" href="/yonetim/ilanlar?bayi=${r.d.id}">İlanlar</a></td></tr>`).join('');
+  </script>
+</Admin>

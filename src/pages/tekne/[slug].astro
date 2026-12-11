@@ -1,0 +1,273 @@
+---
+import Base from '../../layouts/Base.astro';
+import BoatCard from '../../components/BoatCard.astro';
+import { boats, boatTitle, badgeLabels, dealerById, formatPrice, imagesFor, typeLabels, type Boat } from '../../data/boats';
+
+export function getStaticPaths() {
+  return boats.map((b) => ({ params: { slug: b.slug }, props: { boat: b } }));
+}
+const { boat: b } = Astro.props as { boat: Boat };
+const dealer = dealerById(b.dealer);
+const imgs = imagesFor(b);
+const n = (v: number, d = 1) => v.toLocaleString('tr-TR', { maximumFractionDigits: d });
+const title = boatTitle(b);
+const interior = b.type !== 'surat';
+const fromDealer = boats.filter((x) => x.dealer === b.dealer && x.slug !== b.slug).slice(0, 3);
+const similar = boats
+  .filter((x) => x.slug !== b.slug && !fromDealer.includes(x))
+  .map((x) => ({ x, d: (x.type === b.type ? 0 : 10) + Math.abs(x.length - b.length) / 3 }))
+  .sort((p, q) => p.d - q.d)
+  .slice(0, 3)
+  .map((p) => p.x);
+
+const key: [string, string][] = [
+  ['Boy', `${n(b.length)} m`],
+  ['Yıl', String(b.year)],
+  ['Motor', `${b.engine.count} × ${n(b.engine.hp, 0)} hp`],
+  ['Motor saati', b.condition === 'yeni' ? 'Sıfır' : `${n(b.engine.hours, 0)} sa`],
+  ['Tür', typeLabels[b.type]],
+  ['Kabin / yatak', `${b.cabins} / ${b.berths}`],
+  ['Azami hız', `${b.maxSpeed} kn`],
+  ['Kapasite', `${b.guests} kişi`],
+];
+const groups: [string, [string, string][]][] = [
+  ['Genel', [
+    ['Marka', b.make], ['Model', b.model], ['Model yılı', String(b.year)], ['Durum', b.condition === 'yeni' ? 'Sıfır' : 'İkinci el'],
+    ['Sınıf', typeLabels[b.type]], ['Kategori', b.category], ['Konum', `${b.city}, ${b.country}`], ['İlan tarihi', new Date(b.listed).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })],
+  ]],
+  ['Ölçüler', [
+    ['Tam boy', `${n(b.length)} m`], ['Genişlik', `${n(b.beam)} m`], ['Su çekimi', `${n(b.draft)} m`], ['Deplasman', `${n(b.displacement)} ton`],
+    ['Yakıt tankı', `${n(b.fuelCap, 0)} L`], ['Su tankı', `${n(b.waterCap, 0)} L`],
+  ]],
+  ['Tahrik ve performans', [
+    ['Motor', b.engine.make], ['Motor sayısı', String(b.engine.count)], ['Motor gücü', `${n(b.engine.hp, 0)} hp`], ['Toplam güç', `${n(b.engine.hp * b.engine.count, 0)} hp`],
+    ['Motor saati', `${n(b.engine.hours, 0)} saat`], ['Yakıt', b.fuel], ['Azami hız', `${b.maxSpeed} knot`], ['Seyir hızı', `${b.cruiseSpeed} knot`],
+  ]],
+  ['Gövde ve konaklama', [
+    ['Gövde tipi', b.hullType], ['Gövde malzemesi', b.hullMaterial], ['Kabin', String(b.cabins)], ['Yatak', String(b.berths)],
+    ['Banyo', String(b.heads)], ['Günlük misafir', String(b.guests)],
+  ]],
+];
+---
+
+<Base title={`${title} satılık · ${b.city} · Teknepazarı`} description={`${title}, ${n(b.length)} m ${typeLabels[b.type].toLocaleLowerCase('tr')}, ${b.city}. ${formatPrice(b.price)}. 3B drone turu ile gezin.`}>
+  <div class="wrap">
+    <div class="page-head" style="padding-bottom:16px">
+      <nav class="crumbs" aria-label="Konum">
+        <a href="/">Ana sayfa</a><span>/</span>
+        <a href="/tekneler">Satılık tekneler</a><span>/</span>
+        <a href={`/tekneler?tur=${b.type}`}>{typeLabels[b.type]}</a><span>/</span>
+        <span>{b.make} {b.model}</span>
+      </nav>
+    </div>
+
+    <div class="gwrap">
+      <div class="gallery">
+        {imgs.slice(0, 5).map((src, i) => (
+          <button type="button" data-lb={i} aria-label={`Fotoğraf ${i + 1} / ${imgs.length}`}>
+            <img src={src} alt={`${title}, fotoğraf ${i + 1}`} loading={i ? 'lazy' : 'eager'} />
+            {i === 4 && <span class="more">+{imgs.length - 4} fotoğraf</span>}
+          </button>
+        ))}
+      </div>
+      <a class="btn btn--brass gallery__tour" href={`/tekne/${b.slug}/tur`}>
+        <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+        3B drone turunu başlat
+      </a>
+    </div>
+
+    <div class="title-row">
+      <div>
+        {b.badges.length > 0 && <div class="badges" style="position:static;margin-bottom:10px">{b.badges.map((x) => <span class={`badge badge--${x}`}>{badgeLabels[x]}</span>)}</div>}
+        <h1>{title}</h1>
+        <div class="sub"><span>{typeLabels[b.type]} · {b.category}</span><span>{b.city}, {b.country}</span><span>İlan no: TP-{(boats.indexOf(b) + 10241).toString()}</span></div>
+      </div>
+      <div class="title-actions">
+        <button class="fav" data-fav={b.slug} aria-pressed="false" aria-label="Favorilere ekle">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 4.5 6.9 4.5c2.2 0 3.6 1.3 5.1 3 1.5-1.7 2.9-3 5.1-3 3.9 0 6 4.1 4.5 7.4C19.5 16.4 12 21 12 21z" /></svg>
+        </button>
+        <button class="btn btn--ghost" type="button" id="share">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+          Paylaş
+        </button>
+      </div>
+    </div>
+
+    <div class="detail">
+      <div>
+        <dl class="keyspecs">{key.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+
+        <a class="tour-cta" href={`/tekne/${b.slug}/tur`}>
+          <img src={imgs[interior ? 4 : 1]} alt="" loading="lazy" />
+          <span class="play"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" style="width:26px;height:26px"><path d="M8 5v14l11-7z" /></svg></span>
+          <div>
+            <strong>{interior ? 'Denizden salona drone turu' : 'Denizden kokpite drone turu'}</strong>
+            <span>Kaydırarak tekneyi dışından {interior ? 'içine' : 'dümenine'} kadar gezin · 9 bölüm</span>
+          </div>
+        </a>
+
+        <div class="prose">
+          <h2>Açıklama</h2>
+          <p>{b.description}</p>
+        </div>
+
+        <details class="acc" open>
+          <summary>Donanım ve özellikler</summary>
+          <div class="body"><ul class="feat">{b.features.map((f) => <li>{f}</li>)}</ul></div>
+        </details>
+        {groups.map(([g, rows], i) => (
+          <details class="acc" open={i < 2}>
+            <summary>{g}</summary>
+            <div class="body"><dl class="kv">{rows.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
+          </details>
+        ))}
+
+        {b.price && (
+          <section class="box calc" style="margin-top:14px" data-price={b.price}>
+            <h3 style="font-size:17px">Finansman hesaplayıcı</h3>
+            <div class="row">
+              <label>Peşinat (%)<input type="number" name="down" value="30" min="0" max="90" /></label>
+              <label>Vade (ay)<select name="months"><option>24</option><option>36</option><option selected>60</option><option>84</option><option>120</option></select></label>
+            </div>
+            <div class="row">
+              <label>Yıllık faiz (%)<input type="number" name="rate" value="6.5" step="0.1" min="0" /></label>
+              <label>Kredi tutarı<input name="loan" readonly tabindex="-1" /></label>
+            </div>
+            <output>—</output>
+            <small>Aylık tahmini taksit. Bilgi amaçlıdır; kesin teklif için bayiyle görüşün.</small>
+          </section>
+        )}
+
+        {fromDealer.length > 0 && (
+          <section class="sec" style="padding-top:56px">
+            <div class="sec__head"><div><p class="eyebrow">{dealer.name}</p><h2>Bu bayinin <em>diğer ilanları</em></h2></div><a class="link" href={`/tekneler?bayi=${dealer.id}`}>Tümü →</a></div>
+            <div class="grid">{fromDealer.map((x) => <BoatCard boat={x} />)}</div>
+          </section>
+        )}
+      </div>
+
+      <aside class="aside">
+        <div class="box" data-live={b.slug}>
+          <p class="sold-note">Bu tekne satıldı. Benzer ilanlar aşağıda.</p>
+          <div class="price"><span data-eur={b.price ?? ''}>{formatPrice(b.price)}</span></div>
+          {b.price && <div class="vat">{b.vatIncluded ? 'KDV dahil' : 'KDV hariç'}</div>}
+          {b.oldPrice && <div class="old">Önceki fiyat <s data-eur={b.oldPrice}>{formatPrice(b.oldPrice)}</s></div>}
+          <form id="contact" novalidate data-boat={b.slug}>
+            <input name="name" placeholder="Ad Soyad" autocomplete="name" required aria-label="Ad Soyad" />
+            <input name="email" type="email" placeholder="E-posta" autocomplete="email" required aria-label="E-posta" />
+            <input name="phone" type="tel" placeholder="Telefon" autocomplete="tel" aria-label="Telefon" />
+            <select name="subject" aria-label="Konu">
+              <option>Fiyat ve müsaitlik</option>
+              <option>Denizde gösterim talebi</option>
+              <option>Takas / finansman</option>
+              <option>Ekspertiz raporu</option>
+            </select>
+            <textarea name="msg" aria-label="Mesajınız">Merhaba, {title} ilanınızla ilgileniyorum. Detaylı bilgi alabilir miyim?</textarea>
+            <button class="btn btn--block" type="submit">Satıcıya mesaj gönder</button>
+            <p class="note">Demo formu: bilgiler hiçbir yere gönderilmez.</p>
+          </form>
+          <div class="done"><strong style="font-size:18px">Mesajınız iletildi.</strong><p class="note" style="margin-top:6px">{dealer.name} en kısa sürede dönüş yapacak.</p></div>
+        </div>
+        <div class="box">
+          <div class="dealer-mini">
+            <div class="dealer__logo">{dealer.name[0]}</div>
+            <div><strong>{dealer.name}</strong><p>{dealer.city} · {dealer.since}’den beri</p></div>
+          </div>
+          <dl class="kv" style="grid-template-columns:1fr;margin-top:10px">
+            <div><dt>Aktif ilan</dt><dd>{boats.filter((x) => x.dealer === dealer.id).length}</dd></div>
+            <div><dt>Satılan tekne</dt><dd>{dealer.sold}</dd></div>
+          </dl>
+          <p style="font-size:14px;color:var(--ink-2)">{dealer.about}</p>
+          <div style="display:grid;gap:8px">
+            <button class="btn btn--ghost btn--block" type="button" id="phone" data-phone={dealer.phone}>Telefonu göster</button>
+            <a class="btn btn--ghost btn--block" href={`/tekneler?bayi=${dealer.id}`}>Bayinin tüm ilanları</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="sec">
+      <div class="sec__head"><div><p class="eyebrow">Benzer ilanlar</p><h2>Bunlar da <em>ilginizi çekebilir</em></h2></div></div>
+      <div class="grid">{similar.map((x) => <BoatCard boat={x} />)}</div>
+    </section>
+  </div>
+
+  <div class="lb" role="dialog" aria-modal="true" aria-label="Fotoğraf galerisi">
+    <img alt="" />
+    <button class="x" type="button" aria-label="Kapat">×</button>
+    <button class="p" type="button" aria-label="Önceki">‹</button>
+    <button class="n" type="button" aria-label="Sonraki">›</button>
+    <span class="c"></span>
+  </div>
+  <script is:inline type="application/json" id="imgs" set:html={JSON.stringify(imgs)}></script>
+
+  <script>
+    import { fmt, toast } from '../../scripts/site';
+    import { pushInbox, formData } from '../../scripts/inbox';
+    const imgs: string[] = JSON.parse(document.getElementById('imgs')!.textContent!);
+
+    // lightbox
+    const lb = document.querySelector<HTMLElement>('.lb')!;
+    const im = lb.querySelector('img')!;
+    const cap = lb.querySelector('.c')!;
+    let i = 0;
+    const show = (k: number) => {
+      i = (k + imgs.length) % imgs.length;
+      im.src = imgs[i];
+      cap.textContent = `${i + 1} / ${imgs.length}`;
+    };
+    let opener: HTMLElement | null = null;
+    document.querySelectorAll<HTMLElement>('[data-lb]').forEach((b) => b.addEventListener('click', () => { opener = b; show(Number(b.dataset.lb)); lb.classList.add('on'); lb.querySelector<HTMLElement>('.x')!.focus(); }));
+    const close = () => { lb.classList.remove('on'); opener?.focus(); };
+    lb.querySelector('.x')!.addEventListener('click', close);
+    lb.querySelector('.p')!.addEventListener('click', () => show(i - 1));
+    lb.querySelector('.n')!.addEventListener('click', () => show(i + 1));
+    lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+    addEventListener('keydown', (e) => {
+      if (!lb.classList.contains('on')) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowLeft') show(i - 1);
+      if (e.key === 'ArrowRight') show(i + 1);
+    });
+
+    // finance calculator
+    const calc = document.querySelector<HTMLElement>('.calc');
+    if (calc) {
+      const price = Number(calc.dataset.price);
+      const q = (n: string) => calc.querySelector<HTMLInputElement>(`[name="${n}"]`)!;
+      const run = () => {
+        const loan = price * (1 - Math.min(90, Math.max(0, Number(q('down').value))) / 100);
+        const m = Number(q('months').value);
+        const r = Number(q('rate').value) / 100 / 12;
+        const pay = r ? (loan * r) / (1 - Math.pow(1 + r, -m)) : loan / m;
+        q('loan').value = fmt(loan);
+        calc.querySelector('output')!.textContent = `${fmt(pay)} / ay`;
+      };
+      calc.addEventListener('input', run);
+      document.addEventListener('cur', run);
+      run();
+    }
+
+    // contact (demo)
+    const form = document.getElementById('contact') as HTMLFormElement;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+      const d = formData(form);
+      pushInbox({ kind: 'lead', source: 'ilan', boat: form.dataset.boat!, name: d.name, email: d.email, phone: d.phone, subject: d.subject, msg: d.msg });
+      form.classList.add('sent');
+    });
+    const ph = document.getElementById('phone') as HTMLButtonElement;
+    ph.addEventListener('click', () => { ph.textContent = ph.dataset.phone!; });
+
+    document.getElementById('share')!.addEventListener('click', async () => {
+      const url = location.href;
+      if (navigator.share) {
+        try { await navigator.share({ title: document.title, url }); } catch {}
+      } else {
+        await navigator.clipboard?.writeText(url);
+        toast('Bağlantı kopyalandı');
+      }
+    });
+  </script>
+</Base>
